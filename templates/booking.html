@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_flight.html" import flight_card %}
+{% block title %}Booking {{ booking.reference }}{% endblock %}
+
+{% block content %}
+<div class="wrap page-space">
+  <div class="confirmation">
+    <div class="confirmation-main">
+      <section class="held-box">
+        <p class="eyebrow dark">{% if just_booked %}BOOKING RECEIVED{% else %}YOUR BOOKING{% endif %}</p>
+        <h1>Your seat is held</h1>
+        {% if just_booked %}
+          <p class="muted">Write down your booking reference or download this page. You need the reference at our office.</p>
+        {% endif %}
+
+        <div class="reference-row">
+          <div>
+            <p class="price-label">BOOKING REFERENCE</p>
+            <p class="reference">{{ booking.reference }}</p>
+            {% if booking.airline_reference %}<p class="muted">Airline reference: {{ booking.airline_reference }}</p>{% endif %}
+          </div>
+          <div class="deadline">
+            <p class="price-label">PAY BEFORE</p>
+            <p class="deadline-time">{{ booking.deadline_text }}</p>
+            <p class="muted">Amount to pay {{ booking.offer.price_text }}</p>
+          </div>
+        </div>
+        <p class="deadline-note">If we do not receive payment by then, the airline releases the seat and the fare may change.</p>
+
+        <ol class="status-steps" aria-label="Booking progress">
+          <li class="done">Seat held</li>
+          <li class="current">Payment due {{ booking.deadline_text }}</li>
+          <li>Ticket issued</li>
+        </ol>
+      </section>
+
+      <section class="pay-steps">
+        <h2>How to pay</h2>
+        <ol class="steps-list">
+          <li><span class="step-number">1</span><strong>Come to our office</strong><p>Bring your booking reference {{ booking.reference }} and the passport of each traveller.</p></li>
+          <li><span class="step-number">2</span><strong>Pay the total of {{ booking.offer.price_text }}</strong><p>Our team confirms the fare with the airline before you pay.</p></li>
+          <li><span class="step-number">3</span><strong>Get your e-ticket</strong><p>We issue your ticket and send it to your email{% if "Ticket by WhatsApp" in booking.extras %} and WhatsApp{% endif %}.</p></li>
+        </ol>
+        <div class="notice office">
+          <p><strong>Jettofly office</strong></p>
+          <p>D&amp;L Building, UNMISS Road next to Aviation Plaza, Juba International Airport</p>
+          <p><a href="tel:+211922199004">+211 922 199 004</a> · <a href="tel:+211922229387">+211 922 229 387</a></p>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Your trip <span class="status-tag">Held, not paid</span></h2>
+        {{ flight_card(booking.offer, booking.summary) }}
+      </section>
+    </div>
+
+    <aside class="fare-summary">
+      <p class="price-label">TRAVELLERS</p>
+      <ul class="traveller-list">
+        {% for person in booking.travellers %}
+          <li>{{ person.title }} {{ person.first_name }} {% if person.middle_name %}{{ person.middle_name }} {% endif %}{{ person.last_name }} <small>{{ person.kind }}</small></li>
+        {% endfor %}
+      </ul>
+      {% if booking.offer.baggage %}
+        <p class="price-label">BAGGAGE</p>
+        <p>{{ booking.offer.baggage }}</p>
+      {% endif %}
+      {% if booking.extras %}
+        <p class="price-label">EXTRAS</p>
+        <p>{{ booking.extras|join(", ") }}</p>
+      {% endif %}
+      <dl>
+        <div class="summary-total"><dt>Total to pay</dt><dd>{{ booking.offer.price_text }}</dd></div>
+      </dl>
+      <button type="button" class="outline-button full-width" onclick="window.print()">Download booking summary</button>
+      {% if data_source == "amadeus" and amadeus_env == "production" %}
+        <a class="button full-width" href="https://wa.me/{{ whatsapp_number }}?text={{ ('Hello Jettofly, about my booking ' ~ booking.reference)|urlencode }}">Chat with our team</a>
+      {% endif %}
+      <a class="text-button" href="{{ url_for('home') }}">Back to home</a>
+    </aside>
+  </div>
+</div>
+{% endblock %}

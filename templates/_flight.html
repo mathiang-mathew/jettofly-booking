@@ -1,0 +1,81 @@
+{# One flight card. Used on the results page and the booking page. #}
+{% macro flight_card(offer, summary, book_link=None) %}
+<article class="flight-card"
+  data-flight
+  data-price="{{ offer.price }}"
+  data-duration="{{ offer.total_minutes }}"
+  data-departure="{{ offer.first_departure }}"
+  data-stops="{{ [offer.max_stops, 2]|min }}"
+  data-time="{{ offer.time_of_day }}"
+  data-airline="{{ offer.airline }}">
+
+  <div class="card-top">
+    <div class="airline">
+      <span class="airline-badge" aria-hidden="true">{{ offer.airline_code }}</span>
+      <p>{{ offer.airline }}</p>
+    </div>
+    <div class="card-price">
+      <div>
+        <p class="price-label">TOTAL FARE</p>
+        <p class="price">{{ offer.price_text }}</p>
+        <p class="price-note">{{ summary.travellers }}, taxes included</p>
+        {% if offer.seats_left and offer.seats_left <= 4 %}<p class="seats-left">{{ offer.seats_left }} seat{% if offer.seats_left != 1 %}s{% endif %} left at this fare</p>{% endif %}
+      </div>
+      {% if book_link %}
+        <a class="button" href="{{ book_link }}">Book now</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card-legs">
+    {% for leg in offer.legs %}
+      {% if not loop.first %}<div class="leg-line"></div>{% endif %}
+      <div class="leg">
+        <div class="leg-label">
+          <p>{{ leg.label }}</p>
+          <p class="muted">{{ leg.date_text }}</p>
+        </div>
+        <div class="leg-times">
+          <div>
+            <p class="time">{{ leg.dep_time }}</p>
+            <p class="code">{{ leg['from'] }}</p>
+          </div>
+          <div class="leg-path">
+            <p class="muted">{{ leg.duration_text }}</p>
+            <div class="path-line {% if leg.stops %}has-stop{% endif %}" aria-hidden="true"><span></span></div>
+            <p class="{% if leg.stops %}stops{% else %}direct{% endif %}">{{ leg.stops_text }}</p>
+          </div>
+          <div class="align-right">
+            <p class="time">{{ leg.arr_time }}{% if leg.plus_days %}<sup>+{{ leg.plus_days }}</sup>{% endif %}</p>
+            <p class="code">{{ leg.to }}</p>
+          </div>
+        </div>
+        <div class="leg-bags">
+          {% if offer.baggage %}<span><span class="icon" aria-hidden="true">luggage</span>{{ offer.baggage }}</span>{% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <details class="card-details">
+    <summary>
+      <span class="fare-name">{{ offer.brand or offer.cabin or "Economy" }}</span>
+      <span class="details-link">Flight details<span class="icon" aria-hidden="true">expand_more</span></span>
+    </summary>
+    <div class="details-body">
+      {% for leg in offer.legs %}
+        <p class="details-title">{{ leg.label }}, {{ leg.date_text }}</p>
+        <ul class="segments">
+          {% for segment in leg.segments %}
+            {% if segment.layover_before %}<li class="layover">{{ segment.layover_before }}</li>{% endif %}
+            <li>
+              <strong>{{ segment.dep_time }} {{ segment['from'] }}</strong> to <strong>{{ segment.arr_time }} {{ segment.to }}</strong>
+              <span class="muted">{% if segment.arr_date_text != segment.dep_date_text %}(arrives {{ segment.arr_date_text }}) {% endif %}{{ segment.airline }} {{ segment.flight_number }} · {{ segment.duration_text }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endfor %}
+    </div>
+  </details>
+</article>
+{% endmacro %}

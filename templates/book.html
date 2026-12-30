@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "_flight.html" import flight_card %}
+{% block title %}Your booking{% endblock %}
+
+{% block content %}
+<div class="wrap page-space">
+  <p><a class="back-link" href="{{ url_for('flights', **values) }}"><span class="icon" aria-hidden="true">arrow_back</span>Back to flights</a></p>
+  <h1 class="page-title">Your booking</h1>
+  <p class="muted">{{ summary.route }} · {{ summary.details }}</p>
+
+  {% if note %}
+    <div class="notice notice-warning" role="status"><p><strong>Price update.</strong> {{ note }}</p></div>
+  {% endif %}
+
+  {% if errors %}
+    <div class="form-errors" role="alert">
+      <p><strong>Please check these details</strong></p>
+      <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <form method="post" class="checkout" novalidate>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+
+    <div class="checkout-main">
+      <section class="checkout-step">
+        <h2><span class="step-number">1</span>Your flight</h2>
+        {{ flight_card(offer, summary) }}
+        <p class="muted">The airline confirmed this fare a moment ago.{% if offer.last_ticketing_date %} It must be ticketed by {{ offer.last_ticketing_date }}.{% endif %}</p>
+      </section>
+
+      <section class="checkout-step">
+        <h2><span class="step-number">2</span>Traveller details</h2>
+        <p class="step-note">Enter names exactly as they appear on each passport. Bring the passports when you pay.</p>
+
+        <fieldset class="form-box">
+          <legend>Contact details</legend>
+          <p class="muted">We use these to contact you about this booking.</p>
+          <div class="form-grid">
+            <label class="form-field">Email address
+              <input type="email" name="email" value="{{ form.get('email', '') }}" autocomplete="email" required>
+            </label>
+            <label class="form-field">Country code
+              <select name="country_code">
+                {% for code, label in country_codes %}
+                  <option value="{{ code }}" {% if form.get('country_code', '211') == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label class="form-field">Phone number (WhatsApp)
+              <input type="tel" name="phone" value="{{ form.get('phone', '') }}" autocomplete="tel-national" inputmode="tel" required>
+            </label>
+          </div>
+        </fieldset>
+
+        {% for slot in slots %}
+          {% set n = slot.number|string %}
+          <fieldset class="form-box">
+            <legend>Traveller {{ n }} · {{ slot.kind }}</legend>
+            <div class="form-grid">
+              <label class="form-field">Title
+                <select name="title_{{ n }}" required>
+                  <option value="">Select</option>
+                  {% for title in titles %}<option {% if form.get('title_' ~ n) == title %}selected{% endif %}>{{ title }}</option>{% endfor %}
+                </select>
+              </label>
+              <label class="form-field">First name
+                <input name="first_name_{{ n }}" value="{{ form.get('first_name_' ~ n, '') }}" autocomplete="off" required>
+              </label>
+              <label class="form-field"><span>Middle name <small>(optional)</small></span>
+                <input name="middle_name_{{ n }}" value="{{ form.get('middle_name_' ~ n, '') }}" autocomplete="off">
+              </label>
+              <label class="form-field">Surname
+                <input name="last_name_{{ n }}" value="{{ form.get('last_name_' ~ n, '') }}" autocomplete="off" required>
+              </label>
+              <label class="form-field">Date of birth
+                <input type="date" name="dob_{{ n }}" value="{{ form.get('dob_' ~ n, '') }}" required>
+              </label>
+              <label class="form-field">Gender
+                <select name="gender_{{ n }}" required>
+                  <option value="">Select</option>
+                  <option value="MALE" {% if form.get('gender_' ~ n) == 'MALE' %}selected{% endif %}>Male</option>
+                  <option value="FEMALE" {% if form.get('gender_' ~ n) == 'FEMALE' %}selected{% endif %}>Female</option>
+                </select>
+              </label>
+              <label class="form-field">Nationality
+                <select name="nationality_{{ n }}" required>
+                  <option value="">Select</option>
+                  {% for country in nationalities %}<option {% if form.get('nationality_' ~ n) == country %}selected{% endif %}>{{ country }}</option>{% endfor %}
+                </select>
+              </label>
+            </div>
+          </fieldset>
+        {% endfor %}
+      </section>
+
+      <section class="checkout-step">
+        <h2><span class="step-number">3</span>Extras</h2>
+        <p class="step-note">All extras are optional. Our team contacts you about them.</p>
+        <div class="extras">
+          <label class="extra"><input type="checkbox" name="extra_visa_support" value="1" {% if form.get('extra_visa_support') %}checked{% endif %}><span><strong>Visa support</strong><small>Our visa team tells you which documents your trip needs.</small></span><em>Free</em></label>
+          <label class="extra"><input type="checkbox" name="extra_whatsapp_ticket" value="1" {% if form.get('extra_whatsapp_ticket') %}checked{% endif %}><span><strong>Ticket by WhatsApp</strong><small>Get your e-ticket and flight reminders on WhatsApp.</small></span><em>Free</em></label>
+          <label class="extra"><input type="checkbox" name="extra_insurance" value="1" {% if form.get('extra_insurance') %}checked{% endif %}><span><strong>Travel insurance</strong><small>Medical and trip cover, priced by our team when you pay.</small></span><em>Ask us</em></label>
+        </div>
+      </section>
+
+      <section class="checkout-step">
+        <h2><span class="step-number">4</span>How payment works</h2>
+        <div class="notice pay-notice">
+          <span class="icon" aria-hidden="true">payments</span>
+          <p><strong>No payment online today.</strong> When you hold your seat, we reserve it with the airline and give you a booking reference and a payment deadline. Pay at our Juba office before the deadline and our team issues your ticket.</p>
+        </div>
+      </section>
+    </div>
+
+    <aside class="fare-summary">
+      <p class="price-label">FARE SUMMARY</p>
+      <p class="summary-route">{{ summary.route }}</p>
+      <p class="muted">{{ summary.details }}</p>
+      <dl>
+        <div><dt>Fare</dt><dd>{{ fare_text }}</dd></div>
+        <div><dt>Taxes and airport fees</dt><dd>{{ taxes_text }}</dd></div>
+        <div><dt>Jettofly service fee</dt><dd>{{ fee_text }}</dd></div>
+        <div class="summary-total"><dt>Total</dt><dd>{{ offer.price_text }}</dd></div>
+      </dl>
+      <button type="submit" class="button hold-button">Hold my seat</button>
+      <p class="muted">No payment now. Pay at our Juba office before the deadline we give you.</p>
+      <p class="muted small-print">By continuing you agree to our <a href="{{ main_site }}">Terms of Use</a> and <a href="{{ main_site }}">Privacy Policy</a>.</p>
+    </aside>
+  </form>
+</div>
+{% endblock %}

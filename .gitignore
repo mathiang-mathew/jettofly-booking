@@ -1,0 +1,15 @@
+# Secret keys
+.env
+
+# Amadeus replies saved while testing
+replies/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+.pytest_cache/
+
+# Mac
+.DS_Store

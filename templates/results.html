@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "_flight.html" import flight_card %}
+{% block title %}{{ summary.route }} flights{% endblock %}
+
+{% block content %}
+<section class="search-bar" aria-label="Your search">
+  <div class="wrap">
+    <div class="search-bar-box">
+      <p class="search-bar-route">{{ summary['from'] }} <span class="icon gold" aria-hidden="true">{% if search.trip == "return" %}sync_alt{% else %}arrow_forward{% endif %}</span><span class="visually-hidden">to</span> {{ summary.to }}</p>
+      <p class="search-bar-details">{{ summary.details }}</p>
+      <a class="modify-button" href="{{ url_for('home', **values) }}#search"><span class="icon" aria-hidden="true">edit</span>Modify search</a>
+    </div>
+  </div>
+</section>
+
+<div class="wrap results-layout">
+
+  {% if problem %}
+    <div class="notice notice-error" role="alert">
+      <p><strong>We could not load flights.</strong> {{ problem }}</p>
+    </div>
+  {% elif not offers %}
+    <div class="notice empty-results">
+      <h2>No flights found</h2>
+      <p>No airline has seats on these dates. Try other dates, or contact us and we will look for you.</p>
+      <a class="button" href="{{ url_for('home', **values) }}#search">Change search</a>
+    </div>
+  {% else %}
+
+  <button type="button" class="filters-button" data-filters-toggle aria-expanded="false" aria-controls="filters">
+    <span class="icon" aria-hidden="true">tune</span>Filters
+  </button>
+
+  <aside id="filters" class="filters" aria-label="Filters">
+    <form data-filters>
+      <div class="filters-head">
+        <h2>Filters</h2>
+        <button type="reset" class="text-button">Reset</button>
+      </div>
+
+      <fieldset class="filter-group">
+        <legend>STOPS</legend>
+        {% for value, label in [("0", "Direct"), ("1", "1 stop"), ("2", "2+ stops")] %}
+          <label class="check"><input type="checkbox" name="stops" value="{{ value }}" {% if not counts.stops[value] %}disabled{% endif %}><span>{{ label }}</span><small>{{ counts.stops[value] }}</small></label>
+        {% endfor %}
+      </fieldset>
+
+      <fieldset class="filter-group">
+        <legend>PRICE</legend>
+        <p class="price-range">{{ counts.price_range }}</p>
+      </fieldset>
+
+      <fieldset class="filter-group">
+        <legend>DEPARTURE TIME</legend>
+        {% for value, label, hours in [("morning", "Morning", "06:00 - 12:00"), ("afternoon", "Afternoon", "12:00 - 18:00"), ("evening", "Evening", "18:00 - 00:00"), ("night", "Night", "00:00 - 06:00")] %}
+          <label class="check"><input type="checkbox" name="time" value="{{ value }}" {% if not counts.times[value] %}disabled{% endif %}><span>{{ label }}</span><small>{{ hours }}</small></label>
+        {% endfor %}
+      </fieldset>
+
+      <fieldset class="filter-group">
+        <legend>AIRLINES</legend>
+        {% for airline, count in counts.airlines %}
+          <label class="check"><input type="checkbox" name="airline" value="{{ airline }}"><span>{{ airline }}</span><small>{{ count }}</small></label>
+        {% endfor %}
+      </fieldset>
+    </form>
+  </aside>
+
+  <div class="results">
+    <div class="results-head">
+      <p class="muted"><strong data-count>{{ offers|length }} flight{% if offers|length != 1 %}s{% endif %}</strong> found</p>
+      <div class="sort-buttons" role="group" aria-label="Sort flights">
+        <button type="button" data-sort="price" aria-pressed="true"><span>Cheapest</span><strong>{{ counts.cheapest }}</strong></button>
+        <button type="button" data-sort="duration" aria-pressed="false"><span>Fastest</span><strong>{{ counts.fastest }}</strong></button>
+        <button type="button" data-sort="departure" aria-pressed="false"><span>Earliest</span><strong>{{ counts.earliest }}</strong></button>
+      </div>
+    </div>
+
+    <div class="notice pay-notice">
+      <span class="icon" aria-hidden="true">payments</span>
+      <p><strong>Book online, pay at our Juba office.</strong> We hold your seat and give you a payment deadline.</p>
+    </div>
+
+    {% if deals.rows %}
+    <section class="deals" aria-labelledby="deals-title">
+      <h2 id="deals-title">Best deals by airline</h2>
+      <p class="muted">{{ summary.route }}, cheapest {% if search.trip == "return" %}round-trip {% endif %}fare for each airline</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col"><span class="visually-hidden">Stops</span></th>
+              {% for airline in deals.airlines %}<th scope="col">{{ airline }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in deals.rows %}
+              <tr>
+                <th scope="row">{{ row.label }}</th>
+                {% for cell in row.cells %}
+                  <td class="{% if cell %}deal-price{% else %}no-deal{% endif %}">{{ cell or "-" }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <h2 class="visually-hidden">Flights</h2>
+    <div data-flight-list>
+      {% for offer in offers %}
+        {{ flight_card(offer, summary, url_for('book', search_id=search_id, offer_id=offer.id)) }}
+      {% endfor %}
+    </div>
+
+    <div class="notice" data-no-match hidden>
+      <p>No flights match these filters. <button type="button" class="text-button" data-clear-filters>Clear filters</button></p>
+    </div>
+
+    <div class="show-more">
+      <button type="button" class="outline-button" data-show-more hidden>Show more flights</button>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/results.js') }}"></script>
+{% endblock %}

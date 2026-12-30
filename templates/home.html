@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Book flights from Juba{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="wrap hero-text">
+    <p class="eyebrow">FLYING LOCAL OR INTERNATIONAL?</p>
+    <h1>Ready for flight?</h1>
+    <p class="hero-sub">Fly like you own it.</p>
+    <ul class="hero-points">
+      <li><span class="icon" aria-hidden="true">verified_user</span>IATA accredited</li>
+      <li><span class="icon" aria-hidden="true">payments</span>Book online, pay at our Juba office</li>
+    </ul>
+  </div>
+</section>
+
+<div class="wrap search-wrap" id="search">
+  <form class="search-card" action="{{ url_for('flights') }}" method="get" data-search-form novalidate>
+
+    {% if errors %}
+      <div class="form-errors" role="alert">
+        <p><strong>Please check your search</strong></p>
+        <ul>
+          {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <div class="search-top">
+      <fieldset class="pills">
+        <legend class="visually-hidden">Trip type</legend>
+        <label class="pill"><input type="radio" name="trip" value="return" {% if values.trip == "return" %}checked{% endif %}><span>Round trip</span></label>
+        <label class="pill"><input type="radio" name="trip" value="one_way" {% if values.trip == "one_way" %}checked{% endif %}><span>One way</span></label>
+      </fieldset>
+      <label class="cabin-select">
+        <span class="visually-hidden">Cabin</span>
+        <select name="cabin">
+          {% for code, name in cabins.items() %}
+            <option value="{{ code }}" {% if values.cabin == code %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+
+    <div class="search-fields">
+      <div class="field field-wide">
+        <label for="from">From</label>
+        <input id="from" name="from" list="airport-list" value="{{ values['from'] }}" autocomplete="off" required>
+      </div>
+      <button type="button" class="swap-button" data-swap aria-label="Swap from and to">
+        <span class="icon" aria-hidden="true">swap_horiz</span>
+      </button>
+      <div class="field field-wide">
+        <label for="to">To</label>
+        <input id="to" name="to" list="airport-list" value="{{ values['to'] }}" placeholder="Where to?" autocomplete="off" required>
+      </div>
+      <div class="field field-half">
+        <label for="depart">Depart</label>
+        <input id="depart" name="depart" type="date" value="{{ values.depart }}" required>
+      </div>
+      <div class="field field-half" data-return-field>
+        <label for="return">Return</label>
+        <input id="return" name="return" type="date" value="{{ values['return'] }}">
+      </div>
+      <div class="field">
+        <span class="field-label" id="travellers-label">Travellers</span>
+        <details class="travellers" data-travellers>
+          <summary aria-labelledby="travellers-label" data-travellers-text>{{ values.adults }} Adult{% if values.adults != 1 %}s{% endif %}{% if values.children %}, {{ values.children }} Child{% if values.children != 1 %}ren{% endif %}{% endif %}{% if values.infants %}, {{ values.infants }} Infant{% if values.infants != 1 %}s{% endif %}{% endif %}</summary>
+          <div class="travellers-panel">
+            <label>Adults <small>12+ years</small>
+              <select name="adults">{% for n in range(1, 10) %}<option {% if values.adults == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+            </label>
+            <label>Children <small>2 to 11 years</small>
+              <select name="children">{% for n in range(0, 9) %}<option {% if values.children == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+            </label>
+            <label>Infants <small>Under 2, on lap</small>
+              <select name="infants">{% for n in range(0, 5) %}<option {% if values.infants == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+            </label>
+          </div>
+        </details>
+      </div>
+      <button type="submit" class="button search-button">Search flights</button>
+    </div>
+
+    <datalist id="airport-list">
+      {% for code, place in airports.items() %}
+        <option value="{{ place[0] }} ({{ code }})">{{ place[1] }}</option>
+      {% endfor %}
+    </datalist>
+  </form>
+</div>
+
+<section class="wrap steps" aria-labelledby="steps-title">
+  <h2 id="steps-title">How booking works</h2>
+  <ol class="steps-list">
+    <li><span class="step-number">1</span><strong>Search and choose</strong><p>Compare live fares from the airlines flying out of Juba.</p></li>
+    <li><span class="step-number">2</span><strong>Hold your seat</strong><p>Enter passenger details and we hold the seat for you.</p></li>
+    <li><span class="step-number">3</span><strong>Pay at our office</strong><p>Pay before the deadline at our office and we issue your ticket.</p></li>
+  </ol>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/search.js') }}"></script>
+{% endblock %}

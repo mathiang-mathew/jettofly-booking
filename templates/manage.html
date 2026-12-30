@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Manage booking{% endblock %}
+
+{% block content %}
+<div class="wrap narrow page-space">
+  <div class="manage-box">
+    <h1 class="page-title">Manage your booking</h1>
+    <p class="muted">Enter the booking reference we sent you and the surname of any traveller.</p>
+
+    {% if error %}
+      <div class="form-errors" role="alert"><p>{{ error }}</p></div>
+    {% endif %}
+
+    <form method="post" class="form-grid manage-form">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="form-field">Booking reference
+        <input name="reference" value="{{ reference }}" placeholder="e.g. JTF7K2Q4" autocomplete="off" required>
+      </label>
+      <label class="form-field">Surname
+        <input name="surname" autocomplete="family-name" required>
+      </label>
+      <button type="submit" class="button">Find my booking</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
