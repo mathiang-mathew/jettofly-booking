@@ -249,3 +249,58 @@ PAGES = {
         "show_hours": True,
     },
 }
+
+
+# ---------- Home page ----------
+# The "from" fares below are SAMPLE fares from the approved design.
+# Replace them with Jettofly's real starting fares before the site goes live.
+
+HOME = {
+    "hero_slides": [
+        {"photo": "hero.jpg", "alt": "Smiling traveller holding tickets, with a plane and city towers behind her", "position": "right 30%",
+         "eyebrow": "FLYING LOCAL OR INTERNATIONAL?", "title": "Ready for flight?", "text": "Fly like you own it."},
+        {"photo": "dubai-burj.jpg", "alt": "Dubai skyline at night with the Burj Khalifa", "position": "center 70%",
+         "eyebrow": "WHERE TO NEXT?", "title": "Juba to the world", "text": "Nairobi, Entebbe, Addis Ababa, Dubai and beyond."},
+        {"photo": "office.jpg", "alt": "The Jettofly office, with a lit world map and the Jettofly sign on the wall", "position": "right center",
+         "eyebrow": "BOOK ONLINE, PAY IN JUBA", "title": "Hold your seat in minutes", "text": "Reserve online, then pay at our office at Juba International Airport."},
+    ],
+    "badges": [
+        ("verified_user", "IATA accredited"),
+        ("workspace_premium", "South Sudan's Leading Travel Agency 2026"),
+        ("payments", "Book online, pay at our Juba office"),
+    ],
+    "destinations": [
+        {"city": "Nairobi", "country": "Kenya", "airport": "Nairobi (NBO)", "from": "$250+", "photo": "nairobi.jpg", "alt": "Nairobi city skyline"},
+        {"city": "Addis Ababa", "country": "Ethiopia", "airport": "Addis Ababa (ADD)", "from": "$560", "photo": "addis-sunset.jpg", "alt": "Addis Ababa skyline at sunset"},
+        {"city": "Kampala", "country": "Uganda, via Entebbe", "airport": "Entebbe (EBB)", "from": "$360", "photo": "kampala.jpg", "alt": "Kampala city centre from above"},
+        {"city": "Dubai", "country": "United Arab Emirates", "airport": "Dubai (DXB)", "from": "$1,250", "photo": "dubai-night.jpg", "alt": "Dubai skyline at night"},
+        {"city": "Cairo", "country": "Egypt", "airport": "Cairo (CAI)", "from": "$700", "photo": "cairo.jpg", "alt": "The Nile running through Cairo"},
+        {"city": "Kigali", "country": "Rwanda", "airport": "Kigali (KGL)", "from": "$580", "photo": "kigali.jpg", "alt": "Kigali Convention Centre lit up at night", "position": "65% center"},
+    ],
+    "offers": [
+        {"type": "flights", "title": "Juba → Nairobi", "text": "Premier Airlines · from $250+", "airport": "Nairobi (NBO)", "photo": "nairobi.jpg", "alt": "Nairobi city skyline"},
+        {"type": "flights", "title": "Juba → Dubai", "text": "flydubai · from $1,250", "airport": "Dubai (DXB)", "photo": "dubai-night.jpg", "alt": "Dubai skyline at night"},
+        {"type": "flights", "title": "Juba → Addis Ababa", "text": "Ethiopian Airlines · from $560", "airport": "Addis Ababa (ADD)", "photo": "addis-towers.jpg", "alt": "Office towers in central Addis Ababa"},
+        {"type": "flights", "title": "Juba → Entebbe", "text": "Uganda Airlines · from $360", "airport": "Entebbe (EBB)", "photo": "kampala.jpg", "alt": "Kampala city centre from above"},
+        {"type": "hotels", "title": "Hotels in Juba", "text": "For work trips and visitors · ask for rates", "page": "hotels", "photo": "juba-hotel.jpg", "alt": "Pyramid Continental Hotel in Juba at dusk"},
+        {"type": "hotels", "title": "Dubai resorts and city hotels", "text": "Holidays and shopping trips · ask for rates", "page": "hotels", "photo": "dubai-resort.jpg", "alt": "Seafront resort hotel with the Dubai skyline across the water", "position": "center 65%"},
+    ],
+    "tourism": [
+        {"title": "Visiting South Sudan", "text": "Coming to Juba for work, family or to explore? We arrange your stay before you land.",
+         "points": ["Hotel bookings in Juba", "Visa processing support", "Tours and travel insurance"],
+         "button": "Plan your visit", "page": "hotels", "photo": "juba-hotel.jpg", "alt": "Pyramid Continental Hotel in Juba at dusk"},
+        {"title": "Holidays and hotel stays", "text": "Hotel stays, holiday packages and group tours, at home or across the region.",
+         "points": ["Hotels across Africa and beyond", "Holiday and group tour packages", "Flights and hotels in one booking"],
+         "button": "Plan a holiday", "page": "tours", "photo": "beach.jpg", "alt": "White sand beach with palm trees and a turquoise sea"},
+    ],
+    "promos": [
+        {"layout": "centre", "eyebrow": "FLIGHT DEAL", "title": "Juba to Nairobi from $250+", "text": "Premier Airlines. Hold your seat online and pay at our Juba office.",
+         "button": "Book now", "airport": "Nairobi (NBO)", "small_print": "T&C apply", "photo": "nairobi-wide.jpg", "alt": "Nairobi city skyline with the KICC tower", "position": "center 0%"},
+        {"layout": "left", "eyebrow": "VISA PROCESSING", "title": "Visas made simple", "text": "Tell us where you are going and our team will guide your application.",
+         "button": "Start your visa", "page": "visa", "photo": "passport.jpg", "alt": "Smiling traveller in a Jettofly shirt holding up her passport", "position": "right center"},
+        {"layout": "centre", "eyebrow": "HOTEL BOOKING", "title": "The right stay for every trip", "text": "Book hotels across Africa and beyond with our team in Juba.",
+         "button": "Book a hotel", "page": "hotels", "photo": "dubai-resort.jpg", "alt": "Seafront resort hotel with the Dubai skyline across the water", "position": "center 65%"},
+        {"layout": "left", "eyebrow": "TOUR PACKAGES", "title": "Holidays and group tours", "text": "Ask our team about tour packages from Juba.",
+         "button": "See tours", "page": "tours", "photo": "cheetah.jpg", "alt": "Cheetah resting on a mound in the savannah", "position": "center 45%"},
+    ],
+}

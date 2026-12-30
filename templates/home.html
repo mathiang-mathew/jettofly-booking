@@ -2,15 +2,32 @@
 {% block title %}Book flights from Juba{% endblock %}
 
 {% block content %}
-<section class="hero">
-  <div class="wrap hero-text">
-    <p class="eyebrow">FLYING LOCAL OR INTERNATIONAL?</p>
-    <h1>Ready for flight?</h1>
-    <p class="hero-sub">Fly like you own it.</p>
+<section class="home-hero" aria-label="Jettofly highlights" data-slider data-autoplay="5000">
+  {% for slide in home.hero_slides %}
+    <div class="home-hero-photo {% if loop.first %}is-active{% endif %}" data-slide>
+      <img src="{{ url_for('static', filename='img/' ~ slide.photo) }}" alt="{{ slide.alt }}" style="object-position: {{ slide.position }}" {% if not loop.first %}loading="lazy"{% endif %}>
+    </div>
+  {% endfor %}
+  <div class="home-hero-shade"></div>
+
+  <div class="wrap home-hero-text">
+    <div class="hero-words-stack">
+      {% for slide in home.hero_slides %}
+        <div class="hero-words {% if loop.first %}is-active{% endif %}" data-slide-text {% if not loop.first %}aria-hidden="true"{% endif %}>
+          <p class="eyebrow">{{ slide.eyebrow }}</p>
+          {% if loop.first %}<h1>{{ slide.title }}</h1>{% else %}<p class="hero-title">{{ slide.title }}</p>{% endif %}
+          <p class="hero-sub">{{ slide.text }}</p>
+        </div>
+      {% endfor %}
+    </div>
     <ul class="hero-points">
-      <li>{{ icon('verified_user') }}IATA accredited</li>
-      <li>{{ icon('payments') }}Book online, pay at our Juba office</li>
+      {% for name, text in home.badges %}<li>{{ icon(name) }}{{ text }}</li>{% endfor %}
     </ul>
+    <div class="slider-dots hero-dots">
+      {% for slide in home.hero_slides %}
+        <button type="button" data-dot aria-label="Show hero slide {{ loop.index }}" {% if loop.first %}aria-current="true"{% endif %}><span></span></button>
+      {% endfor %}
+    </div>
   </div>
 </section>
 
@@ -25,6 +42,13 @@
         </ul>
       </div>
     {% endif %}
+
+    <nav class="product-tabs" aria-label="What would you like to book?">
+      <a href="{{ url_for('home') }}#search" aria-current="page">Flights</a>
+      <a href="{{ url_for('page', slug='hotels') }}">Hotels</a>
+      <a href="{{ url_for('page', slug='tours') }}">Tours</a>
+      <a href="{{ url_for('page', slug='visa') }}">Visa</a>
+    </nav>
 
     <div class="search-top">
       <fieldset class="pills">
@@ -90,16 +114,126 @@
   </form>
 </div>
 
-<section class="wrap steps" aria-labelledby="steps-title">
-  <h2 id="steps-title">How booking works</h2>
-  <ol class="steps-list">
-    <li><span class="step-number">1</span><strong>Search and choose</strong><p>Compare live fares from the airlines flying out of Juba.</p></li>
-    <li><span class="step-number">2</span><strong>Hold your seat</strong><p>Enter passenger details and we hold the seat for you.</p></li>
-    <li><span class="step-number">3</span><strong>Pay at our office</strong><p>Pay before the deadline at our office and we issue your ticket.</p></li>
-  </ol>
+{# Top destinations: each card fills in the search form #}
+<section class="wrap section-space" aria-labelledby="destinations-title">
+  <div class="panel">
+    <div class="section-top">
+      <h2 id="destinations-title" class="section-heading small">Top destinations from Juba</h2>
+      <div class="row-buttons">
+        <button type="button" class="round-button" data-scroll="destinations" data-step="-1" aria-label="Previous destinations">{{ icon('chevron_left') }}</button>
+        <button type="button" class="round-button" data-scroll="destinations" data-step="1" aria-label="Next destinations">{{ icon('chevron_right') }}</button>
+      </div>
+    </div>
+    <div class="destination-row" id="destinations">
+      {% for place in home.destinations %}
+        <a class="destination-card" href="{{ url_for('home', to=place.airport) }}#search">
+          <img src="{{ url_for('static', filename='img/' ~ place.photo) }}" alt="{{ place.alt }}" loading="lazy" style="object-position: {{ place.position or 'center' }}">
+          <span class="destination-text">
+            <span class="from-price">FROM {{ place['from'] }}</span>
+            <strong>{{ place.city }}</strong>
+            <span>{{ place.country }}</span>
+          </span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# Offers, with tabs to show flights or hotels #}
+<section class="wrap section-space" aria-labelledby="offers-title" data-offers>
+  <div class="panel">
+    <div class="section-top">
+      <div class="offers-heading">
+        <h2 id="offers-title" class="section-heading">Offers</h2>
+        <div class="offer-tabs" role="group" aria-label="Show offers">
+          <button type="button" data-offer-tab="all" aria-pressed="true">All offers</button>
+          <button type="button" data-offer-tab="flights" aria-pressed="false">Flights</button>
+          <button type="button" data-offer-tab="hotels" aria-pressed="false">Hotels</button>
+        </div>
+      </div>
+      <div class="row-buttons">
+        <button type="button" class="round-button" data-offer-page="-1" aria-label="Previous offers">{{ icon('chevron_left') }}</button>
+        <button type="button" class="round-button" data-offer-page="1" aria-label="Next offers">{{ icon('chevron_right') }}</button>
+      </div>
+    </div>
+    <div class="offer-grid">
+      {% for offer in home.offers %}
+        <article class="offer-card" data-offer="{{ offer.type }}">
+          <img src="{{ url_for('static', filename='img/' ~ offer.photo) }}" alt="{{ offer.alt }}" loading="lazy" style="object-position: {{ offer.position or 'center' }}">
+          <div class="offer-text">
+            <p class="offer-type">{{ offer.type|upper }}</p>
+            <h3>{{ offer.title }}</h3>
+            <span class="gold-line" aria-hidden="true"></span>
+            <p>{{ offer.text }}</p>
+            {% if offer.page %}
+              <a class="offer-link" href="{{ url_for('page', slug=offer.page) }}#enquire">ASK NOW</a>
+            {% else %}
+              <a class="offer-link" href="{{ url_for('home', to=offer.airport) }}#search">BOOK NOW</a>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# Tourism and hotels #}
+<section class="wrap section-space" aria-labelledby="tourism-title">
+  <div class="panel">
+    <h2 id="tourism-title" class="section-heading">Tourism and hotels</h2>
+    <p class="section-intro">Visiting South Sudan or travelling from it, our team books the hotel and plans the trip.</p>
+    <div class="tourism-cards">
+      {% for card in home.tourism %}
+        <article class="tourism-card">
+          <img src="{{ url_for('static', filename='img/' ~ card.photo) }}" alt="{{ card.alt }}" loading="lazy">
+          <div class="tourism-text">
+            <h3>{{ card.title }}</h3>
+            <p>{{ card.text }}</p>
+            <ul class="tick-list">
+              {% for point in card.points %}<li>{{ icon('check') }}<span>{{ point }}</span></li>{% endfor %}
+            </ul>
+            <a class="button" href="{{ url_for('page', slug=card.page) }}">{{ card.button }}</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# Offers and services slider #}
+<section class="wrap section-space" aria-label="Jettofly offers and services">
+  <div class="promo-slider" data-slider data-autoplay="7000">
+    {% for promo in home.promos %}
+      <div class="promo-slide promo-{{ promo.layout }} {% if loop.first %}is-active{% endif %}" data-slide {% if not loop.first %}aria-hidden="true"{% endif %}>
+        <img src="{{ url_for('static', filename='img/' ~ promo.photo) }}" alt="{{ promo.alt }}" loading="lazy" style="object-position: {{ promo.position or 'center' }}">
+        <div class="promo-shade"></div>
+        <div class="promo-text">
+          <p class="eyebrow light">{{ promo.eyebrow }}</p>
+          <h2>{{ promo.title }}</h2>
+          <p>{{ promo.text }}</p>
+          {% if promo.page %}
+            <a class="cream-button" href="{{ url_for('page', slug=promo.page) }}">{{ promo.button }}</a>
+          {% else %}
+            <a class="cream-button" href="{{ url_for('home', to=promo.airport) }}#search">{{ promo.button }}</a>
+          {% endif %}
+          {% if promo.small_print %}<p class="small-print">{{ promo.small_print }}</p>{% endif %}
+        </div>
+      </div>
+    {% endfor %}
+    <div class="slider-dots promo-dots">
+      {% for promo in home.promos %}
+        <button type="button" data-dot aria-label="Show slide {{ loop.index }}" {% if loop.first %}aria-current="true"{% endif %}><span></span></button>
+      {% endfor %}
+    </div>
+    <div class="promo-arrows">
+      <button type="button" class="promo-prev" data-prev aria-label="Previous slide">{{ icon('chevron_left') }}</button>
+      <button type="button" class="promo-next" data-next aria-label="Next slide">{{ icon('chevron_right') }}</button>
+    </div>
+  </div>
 </section>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/search.js') }}"></script>
+<script src="{{ url_for('static', filename='js/home.js') }}"></script>
 {% endblock %}

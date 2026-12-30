@@ -214,3 +214,13 @@ def test_service_and_blog_pages():
 
     assert client.get("/blog/no-such-post").status_code == 404
     assert client.get("/hotel").status_code == 404
+
+
+def test_home_page_sections():
+    client = app.test_client()
+    text = client.get("/").get_data(as_text=True)
+    for words in ["Top destinations from Juba", "Offers", "Tourism and hotels", "Juba to Nairobi from", "Hold your seat in minutes"]:
+        assert words in text, words
+    # A destination card fills in the search form.
+    filled = client.get("/", query_string={"to": "Nairobi (NBO)"}).get_data(as_text=True)
+    assert 'value="Nairobi (NBO)"' in filled

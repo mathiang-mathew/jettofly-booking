@@ -108,6 +108,7 @@ To switch to Amadeus when the keys arrive:
 | `HOLD_DAYS` | 1 | How long may an unpaid seat be held? |
 | Travel insurance | "Ask us" | Price, if it should show online |
 | Office hours (`pages.py`) | Saturday only | Weekday and Sunday hours |
+| Home page "from" fares (`pages.py`, `HOME`) | Sample fares from the design | Jettofly's real starting fares |
 | Photos | From the approved design | Does Jettofly have the rights to use each photo? |
 | Blog articles (`blog_posts.py`) | 1 full sample, 8 summaries | The team writes the real posts |
 | Terms and Privacy links | Point to jettoflytravels.com | Move the legal pages into this app? |

@@ -29,7 +29,7 @@ import mock_amadeus
 from airports import AIRPORTS, airport_label, city_name, find_airport
 from blog_posts import POSTS, TOPICS, contents, find_post, related_posts
 from offers import format_price, parse_offers, parse_order, parse_priced_offer
-from pages import CONTACT_FIELDS, EMAIL, OFFICE_HOURS, PAGES
+from pages import CONTACT_FIELDS, EMAIL, HOME, OFFICE_HOURS, PAGES
 
 load_dotenv()
 
@@ -505,7 +505,7 @@ def expired_page():
 @app.route("/")
 def home():
     values = read_values(request.args)
-    return render_template("home.html", values=values, errors=[], airports=AIRPORTS, cabins=CABINS)
+    return render_template("home.html", values=values, errors=[], airports=AIRPORTS, cabins=CABINS, home=HOME)
 
 
 @app.route("/flights")
@@ -513,7 +513,7 @@ def flights():
     values = read_values(request.args)
     search, errors = check_search(values)
     if errors:
-        return render_template("home.html", values=values, errors=errors, airports=AIRPORTS, cabins=CABINS), 400
+        return render_template("home.html", values=values, errors=errors, airports=AIRPORTS, cabins=CABINS, home=HOME), 400
 
     offers, problem = find_offers(search)
     search_id = secrets.token_urlsafe(8)
