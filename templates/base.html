@@ -23,13 +23,15 @@
     <button type="button" class="menu-button" data-menu-toggle aria-expanded="false" aria-controls="main-nav">
       {{ icon('menu') }}<span class="visually-hidden">Menu</span>
     </button>
+    {% set here = request.view_args.slug if request.endpoint == "page" else request.endpoint %}
     <nav id="main-nav" class="main-nav" aria-label="Main">
-      <a href="{{ url_for('home') }}" {% if request.endpoint != 'manage' %}class="is-current"{% endif %}>Flights</a>
-      <a href="{{ main_site }}">Hotels</a>
-      <a href="{{ main_site }}">Tours</a>
-      <a href="{{ main_site }}">Visa</a>
-      <a href="{{ main_site }}">Blog</a>
-      <a href="{{ url_for('manage') }}" {% if request.endpoint == 'manage' %}class="is-current"{% endif %}>Manage booking</a>
+      <a href="{{ url_for('home') }}" {% if here in ["home", "flights", "book", "booking"] %}class="is-current"{% endif %}>Flights</a>
+      <a href="{{ url_for('page', slug='hotels') }}" {% if here == "hotels" %}class="is-current"{% endif %}>Hotels</a>
+      <a href="{{ url_for('page', slug='tours') }}" {% if here == "tours" %}class="is-current"{% endif %}>Tours</a>
+      <a href="{{ url_for('page', slug='visa') }}" {% if here == "visa" %}class="is-current"{% endif %}>Visa</a>
+      <a href="{{ url_for('blog') }}" {% if here in ["blog", "blog_post"] %}class="is-current"{% endif %}>Blog</a>
+      <a href="{{ url_for('manage') }}" {% if here == "manage" %}class="is-current"{% endif %}>Manage booking</a>
+      <a href="{{ url_for('page', slug='contact') }}" class="menu-only {% if here == 'contact' %}is-current{% endif %}">Contact us</a>
     </nav>
     <a class="button header-button" href="https://wa.me/{{ whatsapp_number }}">Book on WhatsApp</a>
   </div>
@@ -48,16 +50,18 @@
     <div>
       <p class="footer-title">Products</p>
       <a href="{{ url_for('home') }}">Flights</a>
-      <a href="{{ main_site }}">Hotels</a>
-      <a href="{{ main_site }}">Tour Packages</a>
-      <a href="{{ main_site }}">Visa Services</a>
+      <a href="{{ url_for('page', slug='hotels') }}">Hotels</a>
+      <a href="{{ url_for('page', slug='tours') }}">Tour Packages</a>
+      <a href="{{ url_for('page', slug='visa') }}">Visa Services</a>
+      <a href="{{ url_for('page', slug='tours') }}">Group Travel</a>
     </div>
     <div>
       <p class="footer-title">Support</p>
-      <a href="{{ main_site }}">Contact Us</a>
+      <a href="{{ url_for('page', slug='contact') }}">Contact Us</a>
       <a href="{{ url_for('manage') }}">Manage Booking</a>
-      <a href="{{ main_site }}">How to Pay</a>
-      <a href="{{ main_site }}">About Jettofly</a>
+      <a href="{{ url_for('page', slug='about') }}#how-it-works">How to Pay</a>
+      <a href="{{ url_for('page', slug='about') }}">About Jettofly</a>
+      <a href="{{ url_for('blog') }}">Travel blog</a>
     </div>
     <div>
       <p class="footer-title">Contact</p>

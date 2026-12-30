@@ -194,3 +194,23 @@ def test_search_errors():
     assert same_airport.status_code == 400
     assert "are the same" in same_airport.get_data(as_text=True)
     assert client.get("/book/unknown/1").status_code == 404
+
+
+def test_service_and_blog_pages():
+    client = app.test_client()
+    for path in ["/hotels", "/tours", "/visa", "/about", "/contact", "/blog", "/blog?topic=Hotels"]:
+        page = client.get(path)
+        assert page.status_code == 200, path
+        assert "jettoflytravels.com/" not in page.get_data(as_text=True).split("<footer")[0], path
+
+    article = client.get("/blog/before-you-fly-from-juba")
+    assert article.status_code == 200
+    text = article.get_data(as_text=True)
+    assert "Check your passport" in text
+    assert 'href="#tip-1"' in text
+
+    sample = client.get("/blog/weekend-in-nairobi")
+    assert "Sample article" in sample.get_data(as_text=True)
+
+    assert client.get("/blog/no-such-post").status_code == 404
+    assert client.get("/hotel").status_code == 404

@@ -34,6 +34,8 @@ last ticketing date.
 | `offers.py` | Turns Amadeus replies into simple offers for the pages |
 | `mock_amadeus.py` | Pretend Amadeus replies, for testing without keys |
 | `airports.py` | Airport and airline names |
+| `pages.py` | Words and photos for Hotels, Tours, Visa, About and Contact |
+| `blog_posts.py` | Blog articles (samples for now) |
 | `mock/` | Amadeus's official example replies, used by the tests |
 | `templates/` | The HTML pages |
 | `static/` | Styles, scripts and images |
@@ -105,7 +107,10 @@ To switch to Amadeus when the keys arrive:
 | `SERVICE_FEE_USD` | 20 | Service fee per traveller? |
 | `HOLD_DAYS` | 1 | How long may an unpaid seat be held? |
 | Travel insurance | "Ask us" | Price, if it should show online |
-| Office hours | Not shown | Weekday and Sunday hours |
+| Office hours (`pages.py`) | Saturday only | Weekday and Sunday hours |
+| Photos | From the approved design | Does Jettofly have the rights to use each photo? |
+| Blog articles (`blog_posts.py`) | 1 full sample, 8 summaries | The team writes the real posts |
+| Terms and Privacy links | Point to jettoflytravels.com | Move the legal pages into this app? |
 
 ## Run the tests
 
@@ -115,6 +120,12 @@ python3 -m pytest
 
 The tests read Amadeus's official example replies in `mock/` and walk
 through a full booking in mock mode. They never call Amadeus.
+
+## Enquiry forms
+
+The forms on Hotels, Tours, Visa, About and Contact store nothing. The
+buttons open WhatsApp or the visitor's email app with the details filled
+in, and the visitor presses send.
 
 ## Not built yet
 

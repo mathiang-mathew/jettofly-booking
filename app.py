@@ -27,7 +27,9 @@ from markupsafe import Markup
 import amadeus
 import mock_amadeus
 from airports import AIRPORTS, airport_label, city_name, find_airport
+from blog_posts import POSTS, TOPICS, contents, find_post, related_posts
 from offers import format_price, parse_offers, parse_order, parse_priced_offer
+from pages import CONTACT_FIELDS, EMAIL, OFFICE_HOURS, PAGES
 
 load_dotenv()
 
@@ -92,6 +94,8 @@ def shared_values():
         "amadeus_env": amadeus.environment(),
         "main_site": os.environ.get("MAIN_SITE_URL", "https://jettoflytravels.com"),
         "whatsapp_number": WHATSAPP_NUMBER,
+        "email": EMAIL,
+        "office_hours": OFFICE_HOURS,
         "year": date.today().year,
         "csrf_token": csrf_token,
     }
@@ -627,6 +631,44 @@ def manage():
             reference=reference,
         ), 404
     return render_template("booking.html", booking=found, just_booked=False)
+
+
+# ---------- Service pages and blog ----------
+
+@app.route("/<any(hotels, tours, visa, about, contact):slug>")
+def page(slug):
+    """Hotels, Tours, Visa, About and Contact all share one template."""
+    return render_template("service.html", page=PAGES[slug], contact_fields=CONTACT_FIELDS)
+
+
+@app.route("/blog")
+def blog():
+    topic = request.args.get("topic")
+    if topic not in TOPICS:
+        topic = None
+
+    featured = None
+    if topic:
+        posts = [post for post in POSTS if post["topic"] == topic]
+    else:
+        featured = next((post for post in POSTS if post.get("featured")), None)
+        posts = [post for post in POSTS if post is not featured]
+    return render_template("blog.html", posts=posts, featured=featured, topic=topic, topics=TOPICS)
+
+
+@app.route("/blog/<slug>")
+def blog_post(slug):
+    post = find_post(slug)
+    if not post:
+        abort(404)
+    return render_template(
+        "post.html",
+        post=post,
+        toc=contents(post),
+        related=related_posts(post),
+        topics=TOPICS,
+        page_url=request.url,
+    )
 
 
 @app.errorhandler(400)

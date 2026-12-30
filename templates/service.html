@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% from "_form_field.html" import form_field %}
+{% block title %}{{ page.menu }}{% endblock %}
+
+{% block content %}
+{# Hero: photo, breadcrumb, heading and two buttons #}
+<section class="page-hero" aria-labelledby="page-title">
+  <img class="page-hero-photo" src="{{ url_for('static', filename='img/' ~ page.photo) }}" alt="{{ page.photo_alt }}" style="object-position: {{ page.photo_position or 'center' }}">
+  <div class="page-hero-shade"></div>
+  <div class="wrap page-hero-text">
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumb">
+        <li><a href="{{ url_for('home') }}">Home</a></li>
+        <li aria-hidden="true">/</li>
+        <li aria-current="page">{{ page.menu }}</li>
+      </ol>
+    </nav>
+    <p class="eyebrow">{{ page.eyebrow }}</p>
+    <h1 id="page-title">{{ page.heading }}</h1>
+    <p class="hero-sub">{{ page.intro }}</p>
+    <div class="hero-buttons">
+      <a class="cream-button" href="#enquire">{{ page.button }}</a>
+      <a class="ghost-button" href="https://wa.me/{{ whatsapp_number }}?text={{ page.whatsapp_text|urlencode }}">{{ icon('whatsapp') }}Chat on WhatsApp</a>
+    </div>
+  </div>
+</section>
+
+{# Contact page: four ways to reach the team #}
+{% if page.methods %}
+<section class="wrap section-space">
+  <ul class="methods">
+    {% for method in page.methods %}
+      <li class="panel">
+        <span class="method-icon">{{ icon(method.icon) }}</span>
+        <h2>{{ method.title }}</h2>
+        <p>{% for line in method.lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+        <a class="arrow-link" href="{{ method.link }}">{{ method.link_text }}{{ icon('arrow_forward') }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{# Overview, with "What's included" or the About highlights #}
+{% if page.overview %}
+<section class="wrap section-space">
+  <div class="two-columns">
+    <div class="panel overview">
+      <h2 class="section-heading">{{ page.overview_title }}</h2>
+      {% for paragraph in page.overview %}<p>{{ paragraph }}</p>{% endfor %}
+      {% if page.highlights %}
+        <ul class="highlights">
+          {% for item in page.highlights %}
+            <li>{{ icon('check') }}<span><strong>{{ item.title }}</strong>{{ item.text }}</span></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+    {% if page.included %}
+      <aside class="panel included" aria-labelledby="included-title">
+        <h2 id="included-title">What's included</h2>
+        <ul class="tick-list">
+          {% for item in page.included %}<li>{{ icon('check') }}<span>{{ item }}</span></li>{% endfor %}
+        </ul>
+        {% if page.included_note %}<p class="muted note">{{ page.included_note }}</p>{% endif %}
+      </aside>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{# Picture cards #}
+{% if page.cards %}
+<section class="wrap section-space">
+  <div class="panel">
+    <h2 class="section-heading">{{ page.cards_title }}</h2>
+    <p class="section-intro">{{ page.cards_intro }}</p>
+    <div class="photo-cards">
+      {% for card in page.cards %}
+        <a class="photo-card" href="{% if card.page == 'home' %}{{ url_for('home') }}{% elif card.page %}{{ url_for('page', slug=card.page) }}{% else %}#enquire{% endif %}">
+          <img src="{{ url_for('static', filename='img/' ~ card.photo) }}" alt="{{ card.alt }}" loading="lazy" style="object-position: {{ card.position or 'center' }}">
+          <span class="photo-card-text">
+            <strong>{{ card.title }}</strong>
+            <span>{{ card.text }}</span>
+            <span class="arrow-link">{{ card.link_text }}{{ icon('arrow_forward') }}</span>
+          </span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# Visa checklist #}
+{% if page.checklist %}
+<section class="wrap section-space">
+  <div class="panel">
+    <h2 class="section-heading">{{ page.checklist_title }}</h2>
+    <p class="section-intro">{{ page.checklist_intro }}</p>
+    <ul class="tick-list two-up">
+      {% for item in page.checklist %}<li>{{ icon('check') }}<span>{{ item }}</span></li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+{# How it works #}
+{% if page.steps %}
+<section class="wrap section-space" id="how-it-works">
+  <div class="panel">
+    <h2 class="section-heading">{{ page.steps_title }}</h2>
+    <ol class="numbered-steps">
+      {% for step in page.steps %}
+        <li><span class="step-circle" aria-hidden="true">{{ loop.index }}</span><span><strong>{{ step.title }}</strong>{{ step.text }}</span></li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+{% endif %}
+
+{# Enquiry form and the side panel #}
+<section class="wrap section-space" id="enquire" aria-labelledby="enquire-title">
+  <div class="two-columns">
+    <form class="panel enquiry" data-enquiry data-whatsapp="{{ whatsapp_number }}" data-email="{{ email }}" data-subject="{{ page.email_subject }}" novalidate>
+      <h2 id="enquire-title" class="section-heading">{{ page.form_title }}</h2>
+      <p class="section-intro">{{ page.form_intro }}</p>
+
+      <p class="form-group-title">Your details</p>
+      <div class="enquiry-fields with-line">
+        {% for field in contact_fields %}{{ form_field(field) }}{% endfor %}
+      </div>
+
+      <p class="form-group-title">{{ page.form_group }}</p>
+      <div class="enquiry-fields">
+        {% for field in page.form_fields %}{{ form_field(field) }}{% endfor %}
+      </div>
+
+      <p class="form-message" data-form-message role="alert" hidden></p>
+      <div class="send-buttons">
+        <a class="button" data-send="whatsapp" href="https://wa.me/{{ whatsapp_number }}?text={{ page.whatsapp_text|urlencode }}">{{ icon('whatsapp') }}Send on WhatsApp</a>
+        <a class="outline-button" data-send="email" href="mailto:{{ email }}?subject={{ page.email_subject|urlencode }}">{{ icon('mail') }}Send by email</a>
+      </div>
+      <p class="muted">Our team replies on WhatsApp or by email. Nothing is booked or paid until you confirm.</p>
+    </form>
+
+    {% if page.show_hours %}
+      <aside class="panel hours" aria-labelledby="hours-title">
+        <h2 id="hours-title">Office hours</h2>
+        <dl>
+          {% for day, hours in office_hours %}
+            <div><dt>{{ day }}</dt><dd>{{ hours }}</dd></div>
+          {% endfor %}
+        </dl>
+        <h2>Find us</h2>
+        <p>D&amp;L Building, UNMISS Road next to Aviation Plaza, Juba International Airport.</p>
+        <a class="arrow-link" href="https://www.google.com/maps/search/?api=1&query=Juba%20International%20Airport">Get directions{{ icon('arrow_forward') }}</a>
+      </aside>
+    {% else %}
+      <aside class="team-panel" aria-labelledby="team-title">
+        <h2 id="team-title">Talk to our team</h2>
+        <p>Prefer to talk? Message us on WhatsApp or call the office.</p>
+        <a class="cream-button full-width" href="https://wa.me/{{ whatsapp_number }}">{{ icon('whatsapp') }}WhatsApp +211 929 467 747</a>
+        <ul class="team-lines">
+          <li>{{ icon('call') }}<span><a href="tel:+211922199004">+211 922 199 004</a><a href="tel:+211922229387">+211 922 229 387</a></span></li>
+          <li>{{ icon('mail') }}<span><a href="mailto:{{ email }}">{{ email }}</a></span></li>
+          <li>{{ icon('location_on') }}<span>D&amp;L Building, UNMISS Road next to Aviation Plaza, Juba International Airport<a class="gold-link" href="https://www.google.com/maps/search/?api=1&query=Juba%20International%20Airport">Get directions</a></span></li>
+          <li>{{ icon('schedule') }}<span><strong>Office hours</strong>{% for day, hours in office_hours %}<span>{{ day }}, {{ hours }}</span>{% endfor %}</span></li>
+        </ul>
+      </aside>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/enquiry.js') }}"></script>
+{% endblock %}

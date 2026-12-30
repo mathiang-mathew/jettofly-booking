@@ -1,0 +1,17 @@
+{# One field of an enquiry form, built from a dictionary in pages.py. #}
+{% macro form_field(field) %}
+<label class="form-field {% if field.type == 'textarea' %}wide-field{% endif %}">
+  <span>{{ field.label }}</span>
+  {% if field.type == "select" %}
+    <select name="{{ field.name }}" data-label="{{ field.label }}">
+      {% for option in field.options %}
+        <option {% if option == field.selected %}selected{% endif %}>{{ option }}</option>
+      {% endfor %}
+    </select>
+  {% elif field.type == "textarea" %}
+    <textarea name="{{ field.name }}" rows="4" data-label="{{ field.label }}" placeholder="{{ field.placeholder or '' }}" {% if field.required %}required{% endif %}></textarea>
+  {% else %}
+    <input type="{{ field.type }}" name="{{ field.name }}" data-label="{{ field.label }}" placeholder="{{ field.placeholder or '' }}" {% if field.autocomplete %}autocomplete="{{ field.autocomplete }}"{% endif %} {% if field.required %}required{% endif %}>
+  {% endif %}
+</label>
+{% endmacro %}

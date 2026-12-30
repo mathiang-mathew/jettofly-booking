@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{% if topic %}{{ topic }} | {% endif %}Travel blog{% endblock %}
+
+{% block content %}
+<section class="blog-hero" aria-labelledby="blog-title">
+  <div class="wrap">
+    <p class="eyebrow">JETTOFLY BLOG</p>
+    <h1 id="blog-title">Travel guides and tips</h1>
+    <p class="hero-sub">Where to stay, what to see and how to travel with less stress, from our team in Juba.</p>
+    <nav class="topic-buttons" aria-label="Filter articles by topic">
+      <a href="{{ url_for('blog') }}" {% if not topic %}aria-current="page"{% endif %}>All</a>
+      {% for name in topics %}
+        <a href="{{ url_for('blog', topic=name) }}" {% if topic == name %}aria-current="page"{% endif %}>{{ name }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+</section>
+
+<div class="wrap section-space">
+  {% if featured %}
+    <article class="featured-post">
+      <a class="featured-photo" href="{{ url_for('blog_post', slug=featured.slug) }}">
+        <img src="{{ url_for('static', filename='img/' ~ featured.photo) }}" alt="{{ featured.photo_alt }}" style="object-position: {{ featured.photo_position or 'center' }}">
+      </a>
+      <div class="featured-text">
+        <p class="post-topic"><span class="latest-tag">Latest</span>{{ featured.topic|upper }}</p>
+        <h2><a href="{{ url_for('blog_post', slug=featured.slug) }}">{{ featured.title }}</a></h2>
+        <p>{{ featured.summary }}</p>
+        <p class="muted">By the Jettofly team · {{ featured.date }} · {{ featured.read_time }}</p>
+        <a class="button" href="{{ url_for('blog_post', slug=featured.slug) }}">Read the article</a>
+      </div>
+    </article>
+  {% endif %}
+
+  <div class="grid-head">
+    <h2 class="section-heading">{{ topic or "Latest articles" }}</h2>
+    <p class="muted">{{ posts|length }} article{% if posts|length != 1 %}s{% endif %}</p>
+  </div>
+
+  <div class="post-grid" data-post-grid>
+    {% for post in posts %}
+      <a class="post-card" href="{{ url_for('blog_post', slug=post.slug) }}" data-post>
+        <img src="{{ url_for('static', filename='img/' ~ post.photo) }}" alt="{{ post.photo_alt }}" loading="lazy" style="object-position: {{ post.photo_position or 'center' }}">
+        <span class="post-card-text">
+          <span class="post-topic">{{ post.topic|upper }}</span>
+          <strong>{{ post.title }}</strong>
+          <span>{{ post.summary }}</span>
+          <span class="muted">{{ post.date }} · {{ post.read_time }}</span>
+        </span>
+      </a>
+    {% else %}
+      <p class="muted">No articles in this topic yet.</p>
+    {% endfor %}
+  </div>
+  <div class="show-more">
+    <button type="button" class="outline-button" data-load-more hidden>Load more articles</button>
+  </div>
+
+  <section class="plan-box" aria-labelledby="plan-title">
+    <div>
+      <h2 id="plan-title">Planning a trip?</h2>
+      <p>Our team books flights, hotels, tours and visas in one go. Tell us where you are going.</p>
+    </div>
+    <div class="hero-buttons">
+      <a class="cream-button" href="https://wa.me/{{ whatsapp_number }}">{{ icon('whatsapp') }}Chat on WhatsApp</a>
+      <a class="ghost-button" href="{{ url_for('home') }}#search">Search flights</a>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/blog.js') }}"></script>
+{% endblock %}
