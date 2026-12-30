@@ -5,21 +5,43 @@ Run them with:  python3 -m pytest
 They use the mock data and Amadeus's official example replies, so they
 never call Amadeus.
 """
+import glob
 import json
 import os
 import re
 import sys
+import tempfile
 from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+
+# The tests use their own empty database and email folder, never your real ones.
+TEST_FOLDER = tempfile.mkdtemp(prefix="jettofly-tests-")
+OUTBOX = os.path.join(TEST_FOLDER, "outbox")
 os.environ["FLIGHT_DATA"] = "mock"
 os.environ["SERVICE_FEE_USD"] = "20"
+# Set TEST_DATABASE_URL to run the tests on PostgreSQL instead of a temporary file.
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or "sqlite:///" + os.path.join(TEST_FOLDER, "test.db")
+os.environ["MAIL_OUTBOX"] = OUTBOX
+os.environ["MAIL_SERVER"] = ""
+os.environ["STAFF_ALERT_EMAIL"] = "staff@example.com"
+os.environ["RATE_LIMITS"] = "1"
+os.environ["TURNSTILE_SITE_KEY"] = ""
+os.environ["TURNSTILE_SECRET_KEY"] = ""
+
+import pyotp  # noqa: E402
+from werkzeug.security import generate_password_hash  # noqa: E402
 
 import amadeus  # noqa: E402
 import mock_amadeus  # noqa: E402
 from airports import find_airport  # noqa: E402
-from app import BOOKINGS, app  # noqa: E402
+from app import app  # noqa: E402
+from models import Booking, StaffUser, db, expire_overdue, juba_now, remove_old_personal_data  # noqa: E402
+from security import limiter  # noqa: E402
+
+# Limits are switched on only in the test that checks them.
+limiter.enabled = False
 from offers import duration_minutes, format_minutes, format_price, parse_offers, parse_order, parse_priced_offer  # noqa: E402
 
 
@@ -115,6 +137,63 @@ def test_order_request_body():
     assert data["travelers"][0]["name"] == {"firstName": "JOHN MAJOK", "lastName": "DENG"}
 
 
+# ---------- Helpers for the page tests ----------
+
+def csrf_from(page):
+    return re.search(r'name="csrf" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+
+
+def hold_booking(client, last_name="Deng", email="test@example.com", destination="Nairobi (NBO)"):
+    """Search, open the first flight and hold it. Returns the reference."""
+    depart = (date.today() + timedelta(days=20)).isoformat()
+    results = client.get("/flights", query_string={"trip": "one_way", "from": "Juba (JUB)", "to": destination, "depart": depart})
+    book_link = re.search(r'href="(/book/[^"]+)"', results.get_data(as_text=True)).group(1)
+    token = csrf_from(client.get(book_link))
+    held = client.post(book_link, data={
+        "csrf": token, "email": email, "country_code": "211", "phone": "912345678",
+        "title_1": "Mr", "first_name_1": "John", "last_name_1": last_name, "dob_1": "1990-05-01",
+        "gender_1": "MALE", "nationality_1": "South Sudan",
+    })
+    assert held.status_code == 302
+    return held.headers["Location"].rsplit("/", 1)[1]
+
+
+def find_booking(reference):
+    with app.app_context():
+        found = Booking.query.filter_by(reference=reference).first()
+        db.session.expunge_all()
+        return found
+
+
+def emails_to(address):
+    found = []
+    for path in glob.glob(os.path.join(OUTBOX, "*.eml")):
+        with open(path) as file:
+            text = file.read()
+        if "To: " + address in text:
+            found.append(text)
+    return found
+
+
+def make_staff(username="akol"):
+    secret = pyotp.random_base32()
+    with app.app_context():
+        if not StaffUser.query.filter_by(username=username).first():
+            db.session.add(StaffUser(username=username, name="Akol Staff", password_hash=generate_password_hash("a long password"), totp_secret=secret))
+            db.session.commit()
+        else:
+            secret = StaffUser.query.filter_by(username=username).first().totp_secret
+    return secret
+
+
+def staff_login(client, username="akol"):
+    secret = make_staff(username)
+    token = csrf_from(client.get("/staff/login"))
+    signed_in = client.post("/staff/login", data={"csrf": token, "username": username, "password": "a long password", "code": pyotp.TOTP(secret).now()})
+    assert signed_in.status_code == 302
+    return csrf_from(client.get("/staff/"))
+
+
 # ---------- Pages ----------
 
 def test_full_booking_flow():
@@ -160,12 +239,16 @@ def test_full_booking_flow():
     text = confirmation.get_data(as_text=True)
     assert "Your seat is held" in text
     reference = re.search(r"JTF[A-Z0-9]{5}", text).group(0)
-    assert BOOKINGS[reference]["travellers"][0]["last_name"] == "Deng"
+    saved = find_booking(reference)
+    assert saved.travellers[0]["last_name"] == "Deng"
+    assert saved.status == "held"
+    assert saved.deadline > juba_now()
 
     # Manage booking needs the right surname.
     manage_page = client.get("/manage").get_data(as_text=True)
     token = re.search(r'name="csrf" value="([^"]+)"', manage_page).group(1)
     assert client.post("/manage", data={"csrf": token, "reference": reference, "surname": "wrong"}).status_code == 404
+    assert client.post("/manage", data={"csrf": token, "reference": reference, "surname": ""}).status_code == 404
     found = client.post("/manage", data={"csrf": token, "reference": reference.lower(), "surname": "deng"})
     assert found.status_code == 200
     assert reference in found.get_data(as_text=True)
@@ -224,3 +307,153 @@ def test_home_page_sections():
     # A destination card fills in the search form.
     filled = client.get("/", query_string={"to": "Nairobi (NBO)"}).get_data(as_text=True)
     assert 'value="Nairobi (NBO)"' in filled
+
+
+def test_booking_emails_are_sent():
+    client = app.test_client()
+    reference = hold_booking(client, email="emails@example.com")
+    to_customer = emails_to("emails@example.com")
+    assert len(to_customer) == 1
+    assert reference in to_customer[0]
+    assert any(reference in text for text in emails_to("staff@example.com"))
+
+
+def test_staff_pages_need_sign_in():
+    client = app.test_client()
+    assert client.get("/staff/").status_code == 302
+    assert client.get("/staff/log").status_code == 302
+
+
+def test_staff_wrong_code_and_lockout():
+    client = app.test_client()
+    make_staff("locktest")
+    token = csrf_from(client.get("/staff/login"))
+    for attempt in range(5):
+        wrong = client.post("/staff/login", data={"csrf": token, "username": "locktest", "password": "a long password", "code": "000000"})
+        assert wrong.status_code == 401
+    with app.app_context():
+        user = StaffUser.query.filter_by(username="locktest").first()
+        assert user.locked_until is not None
+        secret = user.totp_secret
+    # Even the right code is refused while the account is locked.
+    locked = client.post("/staff/login", data={"csrf": token, "username": "locktest", "password": "a long password", "code": pyotp.TOTP(secret).now()})
+    assert locked.status_code == 401
+    assert "Too many failed attempts" in locked.get_data(as_text=True)
+
+
+def test_staff_pays_and_tickets_a_booking():
+    customer = app.test_client()
+    reference = hold_booking(customer, last_name="Garang", email="ticket@example.com")
+
+    staff = app.test_client()
+    token = staff_login(staff)
+    listing = staff.get("/staff/").get_data(as_text=True)
+    assert reference in listing
+    assert "Garang" in staff.get("/staff/", query_string={"q": "garang"}).get_data(as_text=True)
+
+    page = staff.get("/staff/booking/" + reference)
+    assert page.status_code == 200
+    assert "GARANG" in page.get_data(as_text=True)
+
+    # Tickets cannot be added before payment.
+    staff.post("/staff/booking/" + reference + "/ticketed", data={"csrf": token, "tickets": "7061234567890"})
+    assert find_booking(reference).status == "held"
+
+    staff.post("/staff/booking/" + reference + "/paid", data={"csrf": token, "amount": "", "receipt": "R1"})
+    assert find_booking(reference).status == "held"
+    staff.post("/staff/booking/" + reference + "/paid", data={"csrf": token, "amount": "500", "receipt": "R-1001"})
+    paid = find_booking(reference)
+    assert paid.status == "paid"
+    assert paid.receipt_number == "R-1001"
+
+    # A short ticket number is refused.
+    staff.post("/staff/booking/" + reference + "/ticketed", data={"csrf": token, "tickets": "12345"})
+    assert find_booking(reference).status == "paid"
+    staff.post("/staff/booking/" + reference + "/ticketed", data={"csrf": token, "tickets": "706-1234567890"})
+    ticketed = find_booking(reference)
+    assert ticketed.status == "ticketed"
+    assert ticketed.tickets == ["7061234567890"]
+    assert any("7061234567890" in text for text in emails_to("ticket@example.com"))
+
+    # The customer sees the ticket in Manage booking.
+    token_manage = csrf_from(customer.get("/manage"))
+    shown = customer.post("/manage", data={"csrf": token_manage, "reference": reference, "surname": "Garang"}).get_data(as_text=True)
+    assert "Your ticket is issued" in shown
+    assert "7061234567890" in shown
+
+    log_page = staff.get("/staff/log").get_data(as_text=True)
+    assert "Ticket issued" in log_page and "Marked as paid" in log_page
+
+
+def test_staff_cancels_a_booking():
+    reference = hold_booking(app.test_client(), last_name="Nyok", email="cancel@example.com")
+    staff = app.test_client()
+    token = staff_login(staff)
+    staff.post("/staff/booking/" + reference + "/cancel", data={"csrf": token, "reason": "Customer asked to cancel"})
+    cancelled = find_booking(reference)
+    assert cancelled.status == "cancelled"
+    assert any("cancelled" in text.lower() for text in emails_to("cancel@example.com"))
+
+
+def test_staff_actions_need_the_form_token():
+    reference = hold_booking(app.test_client(), last_name="Token")
+    staff = app.test_client()
+    staff_login(staff)
+    refused = staff.post("/staff/booking/" + reference + "/paid", data={"csrf": "wrong", "amount": "10", "receipt": "R"})
+    assert refused.status_code == 400
+    assert find_booking(reference).status == "held"
+
+
+def test_unpaid_holds_expire_and_get_reminders():
+    reference = hold_booking(app.test_client(), last_name="Remind", email="remind@example.com")
+    with app.app_context():
+        found = Booking.query.filter_by(reference=reference).first()
+        found.deadline = juba_now() + timedelta(hours=2)
+        db.session.commit()
+    result = app.test_cli_runner().invoke(args=["send-reminders"])
+    assert "reminder(s) sent" in result.output
+    assert any("Reminder" in text for text in emails_to("remind@example.com"))
+    assert find_booking(reference).reminder_sent_at is not None
+
+    with app.app_context():
+        found = Booking.query.filter_by(reference=reference).first()
+        found.deadline = juba_now() - timedelta(minutes=1)
+        db.session.commit()
+        expire_overdue()
+    assert find_booking(reference).status == "expired"
+
+
+def test_old_personal_data_is_removed():
+    reference = hold_booking(app.test_client(), last_name="Old", email="old@example.com")
+    with app.app_context():
+        found = Booking.query.filter_by(reference=reference).first()
+        found.travel_date = date.today() - timedelta(days=91)
+        db.session.commit()
+        remove_old_personal_data(90)
+    cleaned = find_booking(reference)
+    assert cleaned.personal_data_removed_at is not None
+    assert cleaned.contact_email is None
+    assert "Old" not in cleaned.travellers_json
+
+
+def test_legal_pages_and_security_headers():
+    client = app.test_client()
+    for path, words in [("/terms", "Holding a seat"), ("/privacy-policy", "How long we keep it")]:
+        page = client.get(path)
+        assert page.status_code == 200
+        assert words in page.get_data(as_text=True)
+    home = client.get("/")
+    assert "Content-Security-Policy" in home.headers
+    assert home.headers["X-Content-Type-Options"] == "nosniff"
+    assert "noindex" in client.get("/manage").headers.get("X-Robots-Tag", "")
+
+
+def test_rate_limit_on_staff_sign_in():
+    limiter.enabled = True
+    try:
+        client = app.test_client()
+        token = csrf_from(client.get("/staff/login"))
+        codes = [client.post("/staff/login", data={"csrf": token, "username": "nobody", "password": "x", "code": "1"}).status_code for attempt in range(12)]
+        assert 429 in codes
+    finally:
+        limiter.enabled = False

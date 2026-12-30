@@ -1,0 +1,22 @@
+{% extends "staff/base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="manage-box staff-login">
+  <h1 class="page-title">Staff sign in</h1>
+  <p class="muted">Enter your username, password and the 6-digit code from your authenticator app.</p>
+  {% if error %}<div class="form-errors" role="alert"><p>{{ error }}</p></div>{% endif %}
+  <form method="post" class="form-grid one-column">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="form-field">Username
+      <input name="username" autocomplete="username" autocapitalize="none" required>
+    </label>
+    <label class="form-field">Password
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <label class="form-field">6-digit code
+      <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+    </label>
+    <button type="submit" class="button">Sign in</button>
+  </form>
+</div>
+{% endblock %}

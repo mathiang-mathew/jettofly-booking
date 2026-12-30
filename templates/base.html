@@ -74,11 +74,12 @@
   </div>
   <div class="wrap footer-bottom">
     <span>&copy; {{ year }} Jettofly Travelling Agency. All rights reserved.</span>
-    <span><a href="{{ main_site }}">Terms of Use</a> <a href="{{ main_site }}">Privacy Policy</a></span>
+    <span><a href="{{ url_for('terms') }}">Terms of Use</a> <a href="{{ url_for('privacy') }}">Privacy Policy</a></span>
   </div>
 </footer>
 
 <script src="{{ url_for('static', filename='js/site.js') }}"></script>
+{% if turnstile_key and request.endpoint in ["book", "manage"] %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

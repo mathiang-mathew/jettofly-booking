@@ -20,6 +20,7 @@ All keys come from the .env file. Nothing secret is written here.
 import json
 import os
 import time
+from urllib.parse import quote
 
 import requests
 
@@ -57,6 +58,11 @@ def environment():
 def base_url():
     # Amadeus may give Jettofly its own address (for Enterprise or Quick-Connect).
     return setting("AMADEUS_BASE_URL") or BASE_URLS[environment()]
+
+
+def live():
+    """True when FLIGHT_DATA=amadeus, False for the mock (pretend) data."""
+    return setting("FLIGHT_DATA", "mock").lower() == "amadeus"
 
 
 def has_credentials():
@@ -116,6 +122,10 @@ def call(method, path, name, params=None, body=None):
         reply = requests.request(method, base_url() + path, params=params, json=body, headers=headers, timeout=60)
     except requests.RequestException:
         raise AmadeusError("Could not reach Amadeus. Please try again.")
+
+    if reply.status_code == 204:
+        # Success with nothing to read, for example after a cancellation.
+        return {}
 
     if reply.status_code == 401:
         # The token may have expired early. Forget it so the next call signs in again.
@@ -211,3 +221,10 @@ def order_body(priced_offer, travellers, contact, hold_days, remarks):
 def create_order(priced_offer, travellers, contact, hold_days, remarks):
     body = order_body(priced_offer, travellers, contact, hold_days, remarks)
     return call("POST", "/v1/booking/flight-orders", "order", body=body)
+
+
+# ---------- Cancelling a held booking ----------
+
+def cancel_order(order_id):
+    """Flight Order Management: cancel a booking that has not been ticketed."""
+    return call("DELETE", "/v1/booking/flight-orders/" + quote(order_id, safe=""), "cancel")

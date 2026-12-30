@@ -18,7 +18,7 @@ table is kept for you until a set time.
 | 1. Search | `/flights` | Flight Offers Search |
 | 2. Check the price | `/book/...` (opening the page) | Flight Offers Price |
 | 3. Hold the seat | `/book/...` (sending the form) | Flight Create Orders, with `DELAY_TO_CANCEL` |
-| 4. Pay and ticket | At the Juba office | Staff issue the ticket in Amadeus |
+| 4. Pay and ticket | At the Juba office, then `/staff` | Staff issue the ticket in Amadeus and record it in the dashboard |
 
 `DELAY_TO_CANCEL` tells Amadeus to cancel the booking by itself if no ticket
 is issued in time, so unpaid holds do not lead to airline debit memos.
@@ -29,7 +29,11 @@ last ticketing date.
 
 | File | What it does |
 | --- | --- |
-| `app.py` | The pages and the booking steps |
+| `app.py` | The pages, the booking steps and the Terminal commands |
+| `models.py` | The database: bookings, staff accounts and the activity log |
+| `staff.py` | The staff dashboard at `/staff` |
+| `mailer.py` | Sends booking emails, or saves them in `outbox/` on your Mac |
+| `security.py` | Form tokens, rate limits, the robot check and security headers |
 | `amadeus.py` | Talks to Amadeus: sign-in, search, price, hold |
 | `offers.py` | Turns Amadeus replies into simple offers for the pages |
 | `mock_amadeus.py` | Pretend Amadeus replies, for testing without keys |
@@ -37,10 +41,11 @@ last ticketing date.
 | `pages.py` | Words and photos for Hotels, Tours, Visa, About and Contact |
 | `blog_posts.py` | Blog articles (samples for now) |
 | `mock/` | Amadeus's official example replies, used by the tests |
-| `templates/` | The HTML pages |
+| `templates/` | The HTML pages (`staff/` for the dashboard, `emails/` for emails) |
 | `static/` | Styles, scripts and images |
 | `static/icons/` | Google Material Symbols icons (Apache 2.0 licence), shown straight in the page |
 | `tests/` | Automatic checks |
+| `deploy/` and `DEPLOY.md` | Files and steps for putting the site on a server |
 
 ## Run it on your Mac
 
@@ -80,6 +85,9 @@ last ticketing date.
 
 The site uses port 5050 because macOS uses 5000 for AirPlay.
 
+The first start makes the database file `instance/jettofly.db` by itself.
+Git ignores it, so test bookings never go to GitHub.
+
 ## Mock mode and Amadeus mode
 
 `FLIGHT_DATA` in `.env` decides where flights come from.
@@ -100,6 +108,68 @@ To switch to Amadeus when the keys arrive:
    Compare those files with `offers.py`. If Amadeus's format for Jettofly
    differs from the public specs, only `amadeus.py` and `offers.py` change.
 
+## The staff dashboard
+
+Staff open `/staff` to see bookings and move them along:
+
+| Status | What it means | What staff do next |
+| --- | --- | --- |
+| Held, not paid | The seat is held, waiting for the customer | When the customer pays at the office, enter the amount and receipt number and press **Mark as paid** |
+| Paid, ticket to issue | Paid, ticket not yet issued | Issue the ticket in Amadeus, then type the ticket numbers and press **Save and email the customer** |
+| Ticket issued | Done | Nothing |
+| Cancelled | Cancelled by staff | If the customer had paid, arrange the refund |
+| Expired | Not paid before the deadline | Nothing. Amadeus cancels it by itself |
+
+Each change is saved in the activity log with the staff member's name.
+Staff can also add notes, such as "Customer called, will pay on Monday".
+
+**Make a staff account** (in Terminal, in the project folder):
+
+```
+flask --app app create-staff
+```
+
+It asks for a username, a name and a password, then shows a setup key. The
+staff member adds the key in Google Authenticator or Microsoft
+Authenticator. Signing in then needs the password and the 6-digit code
+from the phone. After 5 wrong tries the account is locked for 15 minutes.
+
+If a phone is lost: `flask --app app staff-new-code USERNAME`
+
+## Booking emails
+
+| When | Who gets it |
+| --- | --- |
+| A seat is held | The customer, and `STAFF_ALERT_EMAIL` if it is set |
+| A few hours before the deadline (`REMINDER_HOURS`) | The customer |
+| Staff add the ticket numbers | The customer |
+| Staff cancel the booking | The customer |
+
+On your Mac, leave `MAIL_SERVER` empty. Emails are then saved as `.eml`
+files in `outbox/`, and you can double-click one to open it in Mail.
+
+Reminders go out when this command runs. On the server, cron runs it every
+15 minutes (see `deploy/crontab.txt`):
+
+```
+flask --app app send-reminders
+```
+
+## Protection
+
+- Every form has a hidden token, so other websites cannot send forms in a
+  visitor's name.
+- A booking page opens only in the browser that made it. Anyone else needs
+  the reference and the surname in Manage booking.
+- Searches, holds, Manage booking and staff sign-in are limited per
+  connection, so one person or bot cannot run up the Amadeus bill.
+- Cloudflare Turnstile (the "not a robot" check) appears on the booking and
+  Manage booking forms when its two keys are in `.env`.
+- Security headers stop other sites showing the pages in a frame, and stop
+  search engines listing booking and staff pages.
+- Names, dates of birth and contact details are removed 90 days after the
+  travel date: `flask --app app remove-old-data`
+
 ## Settings to confirm with Jettofly
 
 | Setting | Now | Question for Jettofly |
@@ -111,7 +181,10 @@ To switch to Amadeus when the keys arrive:
 | Home page "from" fares (`pages.py`, `HOME`) | Sample fares from the design | Jettofly's real starting fares |
 | Photos | From the approved design | Does Jettofly have the rights to use each photo? |
 | Blog articles (`blog_posts.py`) | 1 full sample, 8 summaries | The team writes the real posts |
-| Terms and Privacy links | Point to jettoflytravels.com | Move the legal pages into this app? |
+| Terms and Privacy (`templates/terms.html`, `privacy.html`) | Updated for online holds | Jettofly to read and approve before going live |
+| `STAFF_ALERT_EMAIL` | Empty | Which inbox should hear about new bookings? |
+| Email account | None yet | An account that can send from bookings@jettoflytravels.com |
+| Staff accounts | None yet | Who needs a dashboard account? |
 
 ## Run the tests
 
@@ -119,8 +192,10 @@ To switch to Amadeus when the keys arrive:
 python3 -m pytest
 ```
 
-The tests read Amadeus's official example replies in `mock/` and walk
-through a full booking in mock mode. They never call Amadeus.
+The tests read Amadeus's official example replies in `mock/`, walk
+through a full booking in mock mode, and check the staff dashboard, emails,
+reminders and clean-up. They use their own temporary database and email
+folder, and they never call Amadeus or send real emails.
 
 ## Enquiry forms
 
@@ -128,10 +203,15 @@ The forms on Hotels, Tours, Visa, About and Contact store nothing. The
 buttons open WhatsApp or the visitor's email app with the details filled
 in, and the visitor presses send.
 
-## Not built yet
+## Putting it online
 
-- Booking emails and WhatsApp or SMS messages
-- A database (bookings are kept in memory and vanish on restart)
-- The staff dashboard (see held bookings, mark as paid, issue tickets)
-- Rate limiting and Cloudflare Turnstile on the search form
-- Hosting setup for booking.jettoflytravels.com
+See [DEPLOY.md](DEPLOY.md). It covers the server, PostgreSQL, https,
+staff accounts, timed jobs and backups.
+
+## Waiting on
+
+- Amadeus keys and approval to go live
+- Hosting, and the decision on `booking.jettoflytravels.com`
+- An email account for booking emails
+- Jettofly's answers in "Settings to confirm" above
+- WhatsApp or SMS alerts (Premium package)

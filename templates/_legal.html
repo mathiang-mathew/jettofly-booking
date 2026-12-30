@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="wrap page-space">
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb dark">
+      <li><a href="{{ url_for('home') }}">Home</a></li>
+      <li aria-hidden="true">/</li>
+      <li aria-current="page">{% block heading %}{% endblock %}</li>
+    </ol>
+  </nav>
+  <article class="legal">
+    <h1 class="page-title">{{ self.heading() }}</h1>
+    <p class="muted">Last updated 30 December 2026</p>
+    {% block legal %}{% endblock %}
+
+    <h2>Contact us</h2>
+    <p>For questions about this page, your booking or your information, contact us:</p>
+    <ul class="legal-contact">
+      <li>Jettofly Travelling Agency, D&amp;L Building, UNMISS Road, next to Aviation Plaza, Juba, South Sudan</li>
+      <li>Email: <a href="mailto:{{ email }}">{{ email }}</a></li>
+      <li>Phone: <a href="tel:+211922199004">+211 922 199 004</a> or <a href="tel:+211922229387">+211 922 229 387</a></li>
+      <li>WhatsApp: <a href="https://wa.me/{{ whatsapp_number }}">+211 929 467 747</a></li>
+    </ul>
+  </article>
+</div>
+{% endblock %}

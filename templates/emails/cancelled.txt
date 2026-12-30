@@ -1,0 +1,9 @@
+Hello {{ booking.travellers[0].first_name }},
+
+Your booking {{ booking.reference }} ({{ booking.route }}) has been cancelled.
+{% if booking.cancel_reason %}Reason: {{ booking.cancel_reason }}
+{% endif %}
+If this is not what you expected, please contact our team and we will help you.
+
+Jettofly Travelling Agency
++211 922 199 004 / WhatsApp +211 929 467 747

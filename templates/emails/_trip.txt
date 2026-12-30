@@ -1,0 +1,4 @@
+{% macro trip(booking) %}{% for leg in booking.offer.legs %}{{ leg.label }}, {{ leg.date_text }}
+{% for segment in leg.segments %}  {{ segment.dep_time }} {{ segment['from'] }} to {{ segment.arr_time }} {{ segment.to }}, {{ segment.airline }} {{ segment.flight_number }}
+{% endfor %}{% endfor %}
+Total: {{ booking.price_text }} for {{ booking.summary.travellers }}{% endmacro %}

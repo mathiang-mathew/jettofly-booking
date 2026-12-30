@@ -8,3 +8,10 @@ if (menuButton && mainNav) {
     menuButton.setAttribute("aria-expanded", isOpen ? "true" : "false");
   });
 }
+
+// Buttons that print the page, such as "Download booking summary".
+document.querySelectorAll("[data-print]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    window.print();
+  });
+});

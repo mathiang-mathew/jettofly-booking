@@ -1,0 +1,9 @@
+{% extends "emails/base.html" %}
+{% from "emails/_trip.html" import trip %}
+{% block content %}
+<p><strong>New booking held: {{ booking.reference }}</strong></p>
+<p>{{ booking.lead_name }} &middot; {{ booking.contact_phone }} &middot; {{ booking.contact_email }}</p>
+<p>Pay before <strong>{{ booking.deadline_text }}</strong>{% if booking.extras %} &middot; Extras: {{ booking.extras|join(", ") }}{% endif %}</p>
+{{ trip(booking) }}
+<p><a href="{{ site_url }}/staff/booking/{{ booking.reference }}" style="color:#8A6A10;">Open the booking in the staff dashboard</a></p>
+{% endblock %}

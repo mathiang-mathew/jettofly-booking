@@ -1,0 +1,46 @@
+{% extends "staff/base.html" %}
+{% block title %}Bookings{% endblock %}
+{% block content %}
+<div class="staff-head">
+  <h1 class="page-title">Bookings</h1>
+  <form method="get" class="staff-search" role="search">
+    <label class="visually-hidden" for="q">Reference or surname</label>
+    <input id="q" name="q" value="{{ search }}" placeholder="Reference or surname">
+    <button type="submit" class="button">Search</button>
+    {% if search %}<a class="text-button" href="{{ url_for('staff.bookings') }}">Clear</a>{% endif %}
+  </form>
+</div>
+
+<nav class="status-tabs" aria-label="Filter by status">
+  {% for key, label in filters %}
+    <a href="{{ url_for('staff.bookings', status=key) }}" {% if chosen == key and not search %}aria-current="page"{% endif %}>{{ label }} <span>{{ counts[key] }}</span></a>
+  {% endfor %}
+</nav>
+
+<div class="panel table-panel">
+  {% if rows %}
+    <div class="table-scroll">
+      <table class="staff-table">
+        <thead>
+          <tr><th>Reference</th><th>Lead traveller</th><th>Trip</th><th>Travel date</th><th>Total</th><th>Pay by</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td><a href="{{ url_for('staff.booking', reference=row.reference) }}"><strong>{{ row.reference }}</strong></a></td>
+              <td>{{ row.lead_name }}</td>
+              <td>{{ row.route }}</td>
+              <td>{{ row.travel_date.strftime('%d %b %Y') }}</td>
+              <td>{{ row.price_text }}</td>
+              <td>{% if row.status == 'held' %}<span class="{% if row.hours_left() < 6 %}soon{% endif %}">{{ row.deadline_text }}</span>{% else %}-{% endif %}</td>
+              <td><span class="status-pill status-{{ row.status }}">{{ row.status_name }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No bookings here.</p>
+  {% endif %}
+</div>
+{% endblock %}

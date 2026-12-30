@@ -1,0 +1,24 @@
+{% extends "staff/base.html" %}
+{% block title %}Activity log{% endblock %}
+{% block content %}
+<h1 class="page-title">Activity log</h1>
+<p class="muted">The latest 300 actions by staff and by the system.</p>
+<div class="panel table-panel">
+  <div class="table-scroll">
+    <table class="staff-table">
+      <thead><tr><th>When</th><th>Who</th><th>What</th><th>Booking</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for entry in entries %}
+          <tr>
+            <td>{{ entry.at.strftime('%d %b %Y, %H:%M') }}</td>
+            <td>{{ entry.staff.name if entry.staff else 'System' }}</td>
+            <td>{{ entry.action }}</td>
+            <td>{% if entry.booking %}<a href="{{ url_for('staff.booking', reference=entry.booking.reference) }}">{{ entry.booking.reference }}</a>{% endif %}</td>
+            <td>{{ entry.detail or '' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

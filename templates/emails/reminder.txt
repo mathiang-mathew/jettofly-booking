@@ -1,0 +1,12 @@
+{% from "emails/_trip.txt" import trip %}Hello {{ booking.travellers[0].first_name }},
+
+This is a reminder that your seat on booking {{ booking.reference }} is held until {{ booking.deadline_text }}.
+
+Please pay at our office before then, or the airline releases the seat.
+
+{{ trip(booking) }}
+
+If you no longer need this booking, you do not need to do anything. It is cancelled automatically after the deadline.
+
+Jettofly Travelling Agency
++211 922 199 004 / WhatsApp +211 929 467 747

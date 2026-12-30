@@ -14,27 +14,74 @@ FLIGHT_DATA in the .env file decides where the flights come from:
     mock      pretend Amadeus replies, for testing the pages
     amadeus   the real Amadeus API (needs the keys)
 """
+import json
 import os
 import re
 import secrets
+import threading
 import time
 from datetime import date, datetime, timedelta
 
+import click
+import pyotp
 from dotenv import load_dotenv
 from flask import Flask, abort, redirect, render_template, request, session, url_for
 from markupsafe import Markup
-
-import amadeus
-import mock_amadeus
-from airports import AIRPORTS, airport_label, city_name, find_airport
-from blog_posts import POSTS, TOPICS, contents, find_post, related_posts
-from offers import format_price, parse_offers, parse_order, parse_priced_offer
-from pages import CONTACT_FIELDS, EMAIL, HOME, OFFICE_HOURS, PAGES
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import generate_password_hash
 
 load_dotenv()
 
+import amadeus  # noqa: E402  (these read the .env values, so they come after load_dotenv)
+import mock_amadeus  # noqa: E402
+from airports import AIRPORTS, airport_label, city_name, find_airport  # noqa: E402
+from blog_posts import POSTS, TOPICS, contents, find_post, related_posts  # noqa: E402
+from mailer import send_email  # noqa: E402
+from models import Booking, StaffUser, db, expire_overdue, juba_now, log, remove_old_personal_data  # noqa: E402
+from offers import format_price, parse_offers, parse_order, parse_priced_offer  # noqa: E402
+from pages import CONTACT_FIELDS, EMAIL, HOME, OFFICE_HOURS, PAGES  # noqa: E402
+from security import (  # noqa: E402
+    BOOKING_LIMIT, MANAGE_LIMIT, SEARCH_LIMIT, add_security_headers, check_csrf, csrf_token,
+    limiter, turnstile_passed, turnstile_site_key,
+)
+from staff import staff  # noqa: E402
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(16)
+
+# Cookies: not readable by page scripts, not sent from other sites, and
+# https only once the site is live (SECURE_COOKIES=1).
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SECURE_COOKIES") == "1"
+
+# On the server the app sits behind Nginx; this lets it see the visitor's real address.
+if os.environ.get("BEHIND_PROXY") == "1":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+
+def database_address():
+    """DATABASE_URL from .env, or a file in the instance folder on your Mac."""
+    address = os.environ.get("DATABASE_URL", "").strip()
+    # PostgreSQL addresses use the psycopg package, which requirements-server.txt installs.
+    for start in ("postgres://", "postgresql://"):
+        if address.startswith(start):
+            address = "postgresql+psycopg://" + address[len(start):]
+    if not address:
+        os.makedirs(app.instance_path, exist_ok=True)
+        address = "sqlite:///" + os.path.join(app.instance_path, "jettofly.db")
+    return address
+
+
+app.config["SQLALCHEMY_DATABASE_URI"] = database_address()
+db.init_app(app)
+with app.app_context():
+    db.create_all()
+
+app.config["RATELIMIT_ENABLED"] = os.environ.get("RATE_LIMITS", "1") != "0"
+limiter.init_app(app)
+app.register_blueprint(staff)
+app.after_request(add_security_headers)
 
 CABINS = {
     "Economy": "Economy",
@@ -53,10 +100,9 @@ EXTRAS = {
 WHATSAPP_NUMBER = "211929467747"
 NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z '\-]{0,49}$")
 
-# Kept in memory for now. A later stage moves these into the database.
-SEARCHES = {}        # recent searches, so the booking page can find the chosen flight
+# Recent searches are kept in memory (bookings go in the database).
+SEARCHES = {}        # so the booking page can find the chosen flight
 SEARCH_CACHE = {}    # the same search within a few minutes reuses the last reply
-BOOKINGS = {}        # held bookings, by Jettofly reference
 MAX_SAVED = 300
 
 
@@ -64,9 +110,7 @@ MAX_SAVED = 300
 
 def data_source():
     """"amadeus" or "mock"."""
-    if os.environ.get("FLIGHT_DATA", "mock").strip().lower() == "amadeus":
-        return "amadeus"
-    return "mock"
+    return "amadeus" if amadeus.live() else "mock"
 
 
 def number_setting(name, default):
@@ -98,6 +142,7 @@ def shared_values():
         "office_hours": OFFICE_HOURS,
         "year": date.today().year,
         "csrf_token": csrf_token,
+        "turnstile_key": turnstile_site_key(),
     }
 
 
@@ -122,25 +167,17 @@ def icon(name, extra_class=""):
 app.jinja_env.globals["icon"] = icon
 
 
-# ---------- Form safety ----------
+# ---------- Memory ----------
 
-def csrf_token():
-    """A secret per visitor, put in every form, so other sites cannot post our forms."""
-    if "csrf" not in session:
-        session["csrf"] = secrets.token_hex(16)
-    return session["csrf"]
-
-
-def check_csrf():
-    sent = request.form.get("csrf", "")
-    if not sent or not secrets.compare_digest(sent, session.get("csrf", "")):
-        abort(400)
+MEMORY_LOCK = threading.Lock()
 
 
 def keep_size(store):
     """Drop the oldest entries so memory does not keep growing."""
-    while len(store) > MAX_SAVED:
-        del store[next(iter(store))]
+    # The lock stops two visitors trimming the same list at the same moment.
+    with MEMORY_LOCK:
+        while len(store) > MAX_SAVED:
+            store.pop(next(iter(store)), None)
 
 
 # ---------- Reading and checking the search form ----------
@@ -162,11 +199,6 @@ def read_date(text):
 def nice_date(day):
     """A date such as "Wed, 20 Jan"."""
     return day.strftime("%a, ") + str(day.day) + day.strftime(" %b")
-
-
-def nice_time(moment):
-    """A date and time such as "Thu, 31 Dec, 3:00 PM"."""
-    return nice_date(moment) + ", " + moment.strftime("%I:%M %p").lstrip("0")
 
 
 def read_values(args):
@@ -444,7 +476,7 @@ def new_reference():
     letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     while True:
         reference = "JTF" + "".join(secrets.choice(letters) for _ in range(5))
-        if reference not in BOOKINGS:
+        if not Booking.query.filter_by(reference=reference).first():
             return reference
 
 
@@ -454,7 +486,7 @@ def payment_deadline(order, offer):
     automatic cancellation Amadeus reports, and noon on the airline's last
     ticketing day (so staff still have time to issue the ticket).
     """
-    deadlines = [datetime.now() + timedelta(days=hold_days())]
+    deadlines = [juba_now() + timedelta(days=hold_days())]
     text = order.get("cancel_at") or ""
     try:
         if "T" in text:
@@ -509,6 +541,7 @@ def home():
 
 
 @app.route("/flights")
+@limiter.limit(SEARCH_LIMIT)
 def flights():
     values = read_values(request.args)
     search, errors = check_search(values)
@@ -534,6 +567,7 @@ def flights():
 
 
 @app.route("/book/<search_id>/<offer_id>", methods=["GET", "POST"])
+@limiter.limit(BOOKING_LIMIT, methods=["POST"])
 def book(search_id, offer_id):
     saved, offer = find_search(search_id, offer_id)
     if not saved:
@@ -575,6 +609,8 @@ def book(search_id, offer_id):
         return expired_page()
 
     travellers, contact, extras, errors = read_booking_form(request.form, search)
+    if not turnstile_passed(request.form):
+        errors.append("Please complete the check that you are not a robot.")
     if errors:
         return show_form(priced, errors=errors, form=request.form, status=400)
 
@@ -583,22 +619,33 @@ def book(search_id, offer_id):
     if problem:
         return show_form(priced, errors=[problem], form=request.form, status=502)
 
-    deadline = payment_deadline(order, priced)
-    BOOKINGS[reference] = {
-        "reference": reference,
-        "airline_reference": order["airline_reference"],
-        "order_id": order["order_id"],
-        "status": "held",
-        "created": datetime.now(),
-        "deadline": deadline,
-        "deadline_text": nice_time(deadline),
-        "offer": priced,
-        "summary": search_summary(search),
-        "travellers": travellers,
-        "contact": contact,
-        "extras": [EXTRAS[key] for key in extras],
-    }
-    keep_size(BOOKINGS)
+    # Save the booking. The offer is kept without Amadeus's raw reply.
+    offer_to_keep = {key: value for key, value in priced.items() if key != "raw"}
+    new_booking = Booking(
+        reference=reference,
+        airline_reference=order["airline_reference"],
+        order_id=order["order_id"],
+        status="held",
+        deadline=payment_deadline(order, priced),
+        travel_date=read_date(search["depart"]),
+        route=search_summary(search)["route"],
+        total=priced["price"],
+        currency=priced["currency"],
+        offer_json=json.dumps(offer_to_keep),
+        summary_json=json.dumps(search_summary(search)),
+        travellers_json=json.dumps(travellers),
+        extras_json=json.dumps([EXTRAS[key] for key in extras]),
+        contact_email=contact["email"],
+        contact_phone="+" + contact["country_code"] + " " + contact["phone"],
+    )
+    db.session.add(new_booking)
+    log("Seat held", "Booked online, " + priced["price_text"], booking=new_booking)
+    db.session.commit()
+
+    send_email(new_booking.contact_email, "Your seat is held: booking " + reference, "held", booking=new_booking)
+    alert_to = os.environ.get("STAFF_ALERT_EMAIL", "").strip()
+    if alert_to:
+        send_email(alert_to, "New booking " + reference + ": " + new_booking.route, "staff_alert", booking=new_booking)
 
     # Remember on this browser that this visitor made the booking.
     session["my_bookings"] = (session.get("my_bookings", []) + [reference])[-10:]
@@ -607,14 +654,18 @@ def book(search_id, offer_id):
 
 @app.route("/booking/<reference>")
 def booking(reference):
-    found = BOOKINGS.get(reference)
     # Only the browser that made the booking sees it here. Others use Manage booking.
-    if not found or reference not in session.get("my_bookings", []):
+    if reference not in session.get("my_bookings", []):
+        return redirect(url_for("manage"))
+    expire_overdue()
+    found = Booking.query.filter_by(reference=reference).first()
+    if not found:
         return redirect(url_for("manage"))
     return render_template("booking.html", booking=found, just_booked=True)
 
 
 @app.route("/manage", methods=["GET", "POST"])
+@limiter.limit(MANAGE_LIMIT, methods=["POST"])
 def manage():
     if request.method == "GET":
         return render_template("manage.html", error=None, reference="")
@@ -622,14 +673,20 @@ def manage():
     check_csrf()
     reference = request.form.get("reference", "").strip().upper()
     surname = request.form.get("surname", "").strip().upper()
-    found = BOOKINGS.get(reference)
-    surnames = [person["last_name"].upper() for person in found["travellers"]] if found else []
-    if not found or surname not in surnames:
-        return render_template(
-            "manage.html",
-            error="We could not find a booking with that reference and surname.",
-            reference=reference,
-        ), 404
+    not_found = render_template(
+        "manage.html",
+        error="We could not find a booking with that reference and surname.",
+        reference=reference,
+    ), 404
+    if not turnstile_passed(request.form):
+        return render_template("manage.html", error="Please complete the check that you are not a robot.", reference=reference), 400
+    if not reference or not surname:
+        return not_found
+
+    expire_overdue()
+    found = Booking.query.filter_by(reference=reference).first()
+    if not found or found.personal_data_removed_at or surname not in found.surnames:
+        return not_found
     return render_template("booking.html", booking=found, just_booked=False)
 
 
@@ -671,6 +728,21 @@ def blog_post(slug):
     )
 
 
+@app.route("/terms")
+def terms():
+    return render_template("terms.html")
+
+
+@app.route("/privacy-policy")
+def privacy():
+    return render_template("privacy.html")
+
+
+@app.errorhandler(429)
+def too_many(error):
+    return render_template("message.html", title="Please slow down", text="Too many requests from your connection. Please wait a few minutes and try again."), 429
+
+
 @app.errorhandler(400)
 def bad_request(error):
     return render_template("message.html", title="Please try again", text="That form had expired. Please go back and send it again."), 400
@@ -684,6 +756,74 @@ def not_found(error):
 @app.errorhandler(500)
 def server_error(error):
     return render_template("message.html", title="Something went wrong", text="Please try again in a moment."), 500
+
+
+# ---------- Commands for Terminal ----------
+# Run them like this:  flask --app app create-staff
+
+@app.cli.command("create-staff")
+def create_staff():
+    """Add a staff account for the dashboard."""
+    username = click.prompt("Username (for signing in)").strip().lower()
+    if StaffUser.query.filter_by(username=username).first():
+        click.echo("That username is taken.")
+        return
+    name = click.prompt("Full name").strip()
+    password = click.prompt("Password (at least 10 characters)", hide_input=True, confirmation_prompt="Type the password again")
+    if len(password) < 10:
+        click.echo("The password must have at least 10 characters.")
+        return
+    secret = pyotp.random_base32()
+    db.session.add(StaffUser(username=username, name=name, password_hash=generate_password_hash(password), totp_secret=secret))
+    log("Staff account created", username)
+    db.session.commit()
+    show_code_setup(username, secret)
+
+
+@app.cli.command("staff-new-code")
+@click.argument("username")
+def staff_new_code(username):
+    """Give a staff member a new authenticator code (for a lost phone)."""
+    user = StaffUser.query.filter_by(username=username.lower()).first()
+    if not user:
+        click.echo("No staff account with that username.")
+        return
+    user.totp_secret = pyotp.random_base32()
+    log("New authenticator code", user.username)
+    db.session.commit()
+    show_code_setup(user.username, user.totp_secret)
+
+
+def show_code_setup(username, secret):
+    click.echo("")
+    click.echo("In Google Authenticator or Microsoft Authenticator, choose 'Enter a setup key' and type:")
+    click.echo("  Account: Jettofly " + username)
+    click.echo("  Key:     " + secret)
+    click.echo("")
+    click.echo("Or open this link on the phone: " + pyotp.TOTP(secret).provisioning_uri(name=username, issuer_name="Jettofly"))
+
+
+@app.cli.command("send-reminders")
+def send_reminders():
+    """Email customers whose payment deadline is close. Run every 15 minutes."""
+    expire_overdue()
+    hours = float(os.environ.get("REMINDER_HOURS", "6"))
+    soon = juba_now() + timedelta(hours=hours)
+    due = Booking.query.filter(Booking.status == "held", Booking.deadline <= soon, Booking.reminder_sent_at.is_(None)).all()
+    for found in due:
+        if send_email(found.contact_email, "Reminder: pay for booking " + found.reference + " before " + found.deadline_text, "reminder", booking=found):
+            found.reminder_sent_at = juba_now()
+            log("Reminder sent", found.contact_email or "", booking=found)
+    db.session.commit()
+    click.echo(str(len(due)) + " reminder(s) sent.")
+
+
+@app.cli.command("remove-old-data")
+@click.option("--days", default=90, help="Days after travel to keep personal details.")
+def remove_old_data(days):
+    """Remove travellers' personal details some time after they travelled. Run once a day."""
+    removed = remove_old_personal_data(days)
+    click.echo("Personal details removed from " + str(len(removed)) + " booking(s).")
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@
       <label class="form-field">Surname
         <input name="surname" autocomplete="family-name" required>
       </label>
+      {% if turnstile_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_key }}"></div>{% endif %}
       <button type="submit" class="button">Find my booking</button>
     </form>
   </div>

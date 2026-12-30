@@ -123,9 +123,10 @@
         <div><dt>Jettofly service fee</dt><dd>{{ fee_text }}</dd></div>
         <div class="summary-total"><dt>Total</dt><dd>{{ offer.price_text }}</dd></div>
       </dl>
+      {% if turnstile_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_key }}"></div>{% endif %}
       <button type="submit" class="button hold-button">Hold my seat</button>
       <p class="muted">No payment now. Pay at our Juba office before the deadline we give you.</p>
-      <p class="muted small-print">By continuing you agree to our <a href="{{ main_site }}">Terms of Use</a> and <a href="{{ main_site }}">Privacy Policy</a>.</p>
+      <p class="muted small-print">By continuing you agree to our <a href="{{ url_for('terms') }}">Terms of Use</a> and <a href="{{ url_for('privacy') }}">Privacy Policy</a>.</p>
     </aside>
   </form>
 </div>

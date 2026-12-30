@@ -1,0 +1,45 @@
+{% extends "_legal.html" %}
+{% block title %}Privacy Policy{% endblock %}
+{% block heading %}Privacy Policy{% endblock %}
+{% block legal %}
+<h2>Who we are</h2>
+<p>Jettofly Travelling Agency ("Jettofly") is a travel agency at D&amp;L Building, UNMISS Road, next to Aviation Plaza, Juba, South Sudan. This policy explains how we handle your information when you use our website, hold a seat online, contact us or travel with us.</p>
+
+<h2>What we collect</h2>
+<p><strong>When you search.</strong> Your departure and arrival airports, dates, cabin and number of travellers. These appear in the website address and are kept on our server for a short time so we can show your results. They are not linked to your name.</p>
+<p><strong>When you hold a seat.</strong> Each traveller's title, first, middle and last names, date of birth, gender and nationality, and an email address and phone number for the booking. We also note any extras you ask for, such as visa support or travel insurance.</p>
+<p><strong>When you pay at our office.</strong> The amount paid, the receipt number and, once issued, the ticket numbers.</p>
+<p><strong>When you contact us.</strong> The enquiry forms on our hotel, tour, visa and contact pages open WhatsApp or your email app with your details filled in. Nothing reaches us unless you send that message. WhatsApp is run by Meta under its own <a href="https://www.whatsapp.com/legal/privacy-policy" rel="noopener noreferrer">privacy policy</a>.</p>
+<p>The website does not take online payments, and we never ask for card details on it. Please do not send passport copies through the website; ask our team how to share them.</p>
+
+<h2>How we use it</h2>
+<p>We use your information to hold your seat with the airline, remind you about the payment deadline, issue your ticket, tell you about changes to your booking and answer your questions. We also keep the records we need for legal, tax and accounting purposes.</p>
+
+<h2>Who we share it with</h2>
+<ul>
+  <li><strong>Amadeus and the airline.</strong> To hold a seat, the travellers' details are sent to Amadeus, the booking system we use, and to the airline you chose. They handle it under their own privacy policies.</li>
+  <li><strong>Our email provider.</strong> Booking emails, such as your booking details, reminders and your ticket, are sent through our email delivery provider.</li>
+  <li><strong>Our hosting provider.</strong> The website and its database run on servers rented from a hosting provider.</li>
+  <li><strong>Hotels, insurers and visa authorities,</strong> only when you ask us to arrange those services.</li>
+</ul>
+<p>We may also disclose information where the law requires it. Some of these providers store or process data outside South Sudan, where privacy rules may differ. We do not sell your information.</p>
+
+<h2>Cookies</h2>
+<p>The website uses one cookie, which is needed for it to work. It keeps a security code that protects our forms and remembers the bookings you made on this browser, so you can open your confirmation page again. It is deleted when you close your browser. We use no advertising, analytics or tracking cookies.</p>
+<p>The website loads its fonts from Google Fonts, so your browser contacts Google, which receives technical details such as your IP address and browser. Google handles them under its <a href="https://policies.google.com/privacy" rel="noopener noreferrer">privacy policy</a>.</p>
+{% if turnstile_key %}
+<p>To stop automated abuse, our booking forms use Cloudflare Turnstile, a security check that looks at technical details of your browser and connection. Cloudflare handles them under its <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener noreferrer">privacy policy</a>.</p>
+{% endif %}
+
+<h2>How long we keep it</h2>
+<p>We remove travellers' names, dates of birth, nationality and contact details from our website's records 90 days after the travel date. We keep the booking reference, route, amounts and ticket numbers for our accounts. Amadeus, the airline and our other providers keep their own records under their own policies.</p>
+
+<h2>Keeping it secure</h2>
+<p>The website uses secure (https) connections. Only authorised Jettofly staff can see bookings, and they sign in with a password and a code from their phone. Every change a staff member makes to a booking is logged. No website or email service can promise complete security, so please contact us straight away if you think your booking details have been misused.</p>
+
+<h2>Your choices and rights</h2>
+<p>You can search flights without giving us any personal details. To see, correct or delete your information, email <a href="mailto:{{ email }}">{{ email }}</a>. We may ask you to confirm who you are first. We may need to keep some information to complete your booking or meet legal, tax or accounting rules. For information held by Amadeus, an airline or WhatsApp, you may also need to contact them directly.</p>
+
+<h2>Changes to this policy</h2>
+<p>We may update this policy when our services or the way we handle information change. We will publish the new version here and change the date at the top.</p>
+{% endblock %}

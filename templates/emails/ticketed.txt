@@ -1,0 +1,15 @@
+{% from "emails/_trip.txt" import trip %}Hello {{ booking.travellers[0].first_name }},
+
+Thank you for your payment. Your ticket is issued for booking {{ booking.reference }}.
+
+Ticket numbers:
+{% for number in booking.tickets %}{{ number }}
+{% endfor %}
+{{ trip(booking) }}
+
+Our team sends your e-ticket receipt separately. Please check in with the airline before your flight and carry your passport.
+
+Have a safe trip.
+
+Jettofly Travelling Agency
++211 922 199 004 / WhatsApp +211 929 467 747

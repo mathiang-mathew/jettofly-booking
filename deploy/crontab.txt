@@ -1,0 +1,11 @@
+# Timed jobs for the booking site. Add them with:  crontab -e  (as the jettofly user)
+
+# Every 15 minutes: mark unpaid holds past their deadline as expired,
+# and email customers whose deadline is close.
+*/15 * * * * cd /home/jettofly/jettofly-booking && venv/bin/flask --app app send-reminders >> /home/jettofly/cron.log 2>&1
+
+# Every day at 03:10: remove personal details 90 days after travel.
+10 3 * * * cd /home/jettofly/jettofly-booking && venv/bin/flask --app app remove-old-data >> /home/jettofly/cron.log 2>&1
+
+# Every day at 02:40: back up the database, keeping the last 14 days.
+40 2 * * * pg_dump jettofly | gzip > /home/jettofly/backups/jettofly-$(date +\%F).sql.gz && find /home/jettofly/backups -name "*.sql.gz" -mtime +14 -delete

@@ -7,10 +7,24 @@
   <div class="confirmation">
     <div class="confirmation-main">
       <section class="held-box">
-        <p class="eyebrow dark">{% if just_booked %}BOOKING RECEIVED{% else %}YOUR BOOKING{% endif %}</p>
-        <h1>Your seat is held</h1>
-        {% if just_booked %}
-          <p class="muted">Write down your booking reference or download this page. You need the reference at our office.</p>
+        <p class="eyebrow dark">{% if just_booked and booking.status == "held" %}BOOKING RECEIVED{% else %}YOUR BOOKING{% endif %}</p>
+        {% if booking.status == "held" %}
+          <h1>Your seat is held</h1>
+          {% if just_booked %}
+            <p class="muted">Write down your booking reference or download this page. You need the reference at our office.</p>
+          {% endif %}
+        {% elif booking.status == "paid" %}
+          <h1>Payment received</h1>
+          <p class="muted">Thank you. Our team is issuing your ticket and will email it to you.</p>
+        {% elif booking.status == "ticketed" %}
+          <h1>Your ticket is issued</h1>
+          <p class="muted">Your e-ticket has been emailed to you. Have a good trip.</p>
+        {% elif booking.status == "cancelled" %}
+          <h1>This booking is cancelled</h1>
+          <p class="muted">{% if booking.cancel_reason %}{{ booking.cancel_reason }}. {% endif %}Contact our office if you have questions or want to book again.</p>
+        {% else %}
+          <h1>This booking has expired</h1>
+          <p class="muted">We did not receive payment before the deadline, so the airline released the seat. You can search again for a new fare.</p>
         {% endif %}
 
         <div class="reference-row">
@@ -19,26 +33,46 @@
             <p class="reference">{{ booking.reference }}</p>
             {% if booking.airline_reference %}<p class="muted">Airline reference: {{ booking.airline_reference }}</p>{% endif %}
           </div>
-          <div class="deadline">
-            <p class="price-label">PAY BEFORE</p>
-            <p class="deadline-time">{{ booking.deadline_text }}</p>
-            <p class="muted">Amount to pay {{ booking.offer.price_text }}</p>
-          </div>
+          {% if booking.status == "held" %}
+            <div class="deadline">
+              <p class="price-label">PAY BEFORE</p>
+              <p class="deadline-time">{{ booking.deadline_text }}</p>
+              <p class="muted">Amount to pay {{ booking.price_text }}</p>
+            </div>
+          {% elif booking.status == "ticketed" %}
+            <div class="deadline">
+              <p class="price-label">TICKET NUMBERS</p>
+              {% for number in booking.tickets %}<p class="ticket-number">{{ number }}</p>{% endfor %}
+            </div>
+          {% endif %}
         </div>
-        <p class="deadline-note">If we do not receive payment by then, the airline releases the seat and the fare may change.</p>
+        {% if booking.status == "held" %}
+          <p class="deadline-note">If we do not receive payment by then, the airline releases the seat and the fare may change.</p>
+        {% endif %}
 
-        <ol class="status-steps" aria-label="Booking progress">
-          <li class="done">Seat held</li>
-          <li class="current">Payment due {{ booking.deadline_text }}</li>
-          <li>Ticket issued</li>
-        </ol>
+        {% if booking.status in ["held", "paid", "ticketed"] %}
+          <ol class="status-steps" aria-label="Booking progress">
+            <li class="done">Seat held</li>
+            {% if booking.status == "held" %}
+              <li class="current">Payment due {{ booking.deadline_text }}</li>
+              <li>Ticket issued</li>
+            {% elif booking.status == "paid" %}
+              <li class="done">Paid</li>
+              <li class="current">Ticket being issued</li>
+            {% else %}
+              <li class="done">Paid</li>
+              <li class="done">Ticket issued</li>
+            {% endif %}
+          </ol>
+        {% endif %}
       </section>
 
+      {% if booking.status == "held" %}
       <section class="pay-steps">
         <h2>How to pay</h2>
         <ol class="steps-list">
-          <li><span class="step-number">1</span><strong>Come to our office</strong><p>Bring your booking reference {{ booking.reference }} and the passport of each traveller.</p></li>
-          <li><span class="step-number">2</span><strong>Pay the total of {{ booking.offer.price_text }}</strong><p>Our team confirms the fare with the airline before you pay.</p></li>
+          <li><span class="step-number">1</span><strong>Come to our office</strong><p>Bring your booking reference {{ booking.reference }} and the passport of each traveller. Our hours are on the <a href="{{ url_for('page', slug='contact') }}">contact page</a>.</p></li>
+          <li><span class="step-number">2</span><strong>Pay the total of {{ booking.offer.price_text }}</strong><p>Our team confirms the fare with the airline before you pay. We also sent these details to {{ booking.contact_email }}.</p></li>
           <li><span class="step-number">3</span><strong>Get your e-ticket</strong><p>We issue your ticket and send it to your email{% if "Ticket by WhatsApp" in booking.extras %} and WhatsApp{% endif %}.</p></li>
         </ol>
         <div class="notice office">
@@ -47,9 +81,10 @@
           <p><a href="tel:+211922199004">+211 922 199 004</a> · <a href="tel:+211922229387">+211 922 229 387</a></p>
         </div>
       </section>
+      {% endif %}
 
       <section>
-        <h2 class="section-title">Your trip <span class="status-tag">Held, not paid</span></h2>
+        <h2 class="section-title">Your trip <span class="status-pill status-{{ booking.status }}">{{ booking.status_name }}</span></h2>
         {{ flight_card(booking.offer, booking.summary) }}
       </section>
     </div>
@@ -70,9 +105,9 @@
         <p>{{ booking.extras|join(", ") }}</p>
       {% endif %}
       <dl>
-        <div class="summary-total"><dt>Total to pay</dt><dd>{{ booking.offer.price_text }}</dd></div>
+        <div class="summary-total"><dt>{% if booking.status == "held" %}Total to pay{% else %}Total{% endif %}</dt><dd>{{ booking.price_text }}</dd></div>
       </dl>
-      <button type="button" class="outline-button full-width" onclick="window.print()">Download booking summary</button>
+      <button type="button" class="outline-button full-width" data-print>Download booking summary</button>
       {% if data_source == "amadeus" and amadeus_env == "production" %}
         <a class="button full-width" href="https://wa.me/{{ whatsapp_number }}?text={{ ('Hello Jettofly, about my booking ' ~ booking.reference)|urlencode }}">Chat with our team</a>
       {% endif %}

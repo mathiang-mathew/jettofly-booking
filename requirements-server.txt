@@ -1,0 +1,4 @@
+# Extra packages for the live server only. Install with:
+#   pip install -r requirements.txt -r requirements-server.txt
+gunicorn>=22.0
+psycopg[binary]>=3.1

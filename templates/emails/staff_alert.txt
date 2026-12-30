@@ -1,0 +1,9 @@
+{% from "emails/_trip.txt" import trip %}New booking held: {{ booking.reference }}
+
+{{ booking.lead_name }} / {{ booking.contact_phone }} / {{ booking.contact_email }}
+Pay before {{ booking.deadline_text }}{% if booking.extras %}
+Extras: {{ booking.extras|join(", ") }}{% endif %}
+
+{{ trip(booking) }}
+
+Open it in the staff dashboard: {{ site_url }}/staff/booking/{{ booking.reference }}

@@ -1,0 +1,130 @@
+{% extends "staff/base.html" %}
+{% from "_flight.html" import flight_card %}
+{% block title %}{{ booking.reference }}{% endblock %}
+{% block content %}
+<p><a class="back-link" href="{{ url_for('staff.bookings') }}">{{ icon('arrow_back') }}All bookings</a></p>
+
+<div class="staff-head">
+  <div>
+    <h1 class="page-title">{{ booking.reference }} <span class="status-pill status-{{ booking.status }}">{{ booking.status_name }}</span></h1>
+    <p class="muted">{{ booking.route }} · {{ booking.summary.details }} · made {{ booking.created_at.strftime('%d %b %Y, %H:%M') }}</p>
+  </div>
+</div>
+
+<div class="checkout">
+  <div class="checkout-main">
+    {% if booking.status == 'held' %}
+      <div class="notice pay-notice">{{ icon('payments') }}<p><strong>Waiting for payment of {{ booking.price_text }}.</strong> Pay by {{ booking.deadline_text }}. After that Amadeus cancels the booking by itself.</p></div>
+    {% elif booking.status == 'paid' %}
+      <div class="notice pay-notice">{{ icon('payments') }}<p><strong>Paid. Issue the ticket in Amadeus</strong> (airline reference {{ booking.airline_reference or 'not given' }}), then add the ticket numbers below.</p></div>
+    {% endif %}
+
+    <section class="panel staff-section">
+      <h2>Travellers</h2>
+      {% if booking.personal_data_removed_at %}
+        <p class="muted">Personal details were removed on {{ booking.personal_data_removed_at.strftime('%d %b %Y') }}, more than 90 days after travel.</p>
+      {% else %}
+        <div class="table-scroll">
+          <table class="staff-table">
+            <thead><tr><th>#</th><th>Name as on passport</th><th>Type</th><th>Date of birth</th><th>Gender</th><th>Nationality</th></tr></thead>
+            <tbody>
+              {% for person in booking.travellers %}
+                <tr>
+                  <td>{{ loop.index }}</td>
+                  <td><strong>{{ person.last_name|upper }}</strong>, {{ person.first_name }}{% if person.middle_name %} {{ person.middle_name }}{% endif %} ({{ person.title }})</td>
+                  <td>{{ person.kind }}</td>
+                  <td>{{ person.date_of_birth }}</td>
+                  <td>{{ person.gender|title }}</td>
+                  <td>{{ person.nationality }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="contact-line">
+          <a href="mailto:{{ booking.contact_email }}">{{ booking.contact_email }}</a>
+          · <a href="tel:{{ booking.contact_phone|replace(' ', '') }}">{{ booking.contact_phone }}</a>
+          · <a href="https://wa.me/{{ booking.contact_phone|replace(' ', '')|replace('+', '') }}">WhatsApp</a>
+        </p>
+        {% if booking.extras %}<p><strong>Extras asked for:</strong> {{ booking.extras|join(", ") }}</p>{% endif %}
+      {% endif %}
+    </section>
+
+    <section class="staff-section">
+      <h2 class="section-title">Flights</h2>
+      {{ flight_card(booking.offer, booking.summary) }}
+    </section>
+
+    <section class="panel staff-section">
+      <h2>History</h2>
+      <ul class="history">
+        {% for entry in history %}
+          <li><span class="muted">{{ entry.at.strftime('%d %b %Y, %H:%M') }}</span> <strong>{{ entry.action }}</strong>{% if entry.detail %}: {{ entry.detail }}{% endif %}{% if entry.staff %} <span class="muted">by {{ entry.staff.name }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      <form method="post" action="{{ url_for('staff.add_note', reference=booking.reference) }}" class="note-form">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <label class="form-field">Add a note
+          <input name="note" maxlength="500" placeholder="e.g. Customer called, will pay on Monday">
+        </label>
+        <button type="submit" class="outline-button">Save note</button>
+      </form>
+    </section>
+  </div>
+
+  <aside class="fare-summary staff-actions">
+    <p class="price-label">AMOUNTS</p>
+    <dl>
+      <div><dt>Fare</dt><dd>{{ "${:,.2f}".format(booking.offer.base) }}</dd></div>
+      <div><dt>Taxes and fees</dt><dd>{{ "${:,.2f}".format(booking.offer.taxes) }}</dd></div>
+      <div><dt>Service fee</dt><dd>{{ "${:,.2f}".format(booking.offer.fee) }}</dd></div>
+      <div class="summary-total"><dt>Total</dt><dd>{{ booking.price_text }}</dd></div>
+      {% if booking.amount_paid %}<div><dt>Paid</dt><dd>{{ "${:,.2f}".format(booking.amount_paid) }}, receipt {{ booking.receipt_number }}</dd></div>{% endif %}
+    </dl>
+    <p class="muted">Airline reference: <strong>{{ booking.airline_reference or '-' }}</strong><br>Amadeus order: {{ booking.order_id or '-' }}</p>
+
+    {% if booking.status == 'held' %}
+      <form method="post" action="{{ url_for('staff.mark_paid', reference=booking.reference) }}" class="action-form">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <p class="price-label">MARK AS PAID</p>
+        <label class="form-field">Amount received (USD)
+          <input name="amount" inputmode="decimal" value="{{ '%.2f'|format(booking.total) }}" required>
+        </label>
+        <label class="form-field">Receipt number
+          <input name="receipt" maxlength="60" required>
+        </label>
+        <button type="submit" class="button full-width">Mark as paid</button>
+      </form>
+    {% endif %}
+
+    {% if booking.status == 'paid' %}
+      <form method="post" action="{{ url_for('staff.add_tickets', reference=booking.reference) }}" class="action-form">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <p class="price-label">ADD TICKET NUMBERS</p>
+        <label class="form-field">One 13-digit number per traveller, one per line
+          <textarea name="tickets" rows="{{ booking.travellers|length + 1 }}" placeholder="706-1234567890" required></textarea>
+        </label>
+        <button type="submit" class="button full-width">Save and email the customer</button>
+      </form>
+    {% endif %}
+
+    {% if booking.status == 'ticketed' %}
+      <p class="price-label">TICKET NUMBERS</p>
+      <ul class="ticket-list">{% for number in booking.tickets %}<li>{{ number }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    {% if booking.status in ['held', 'paid'] %}
+      <details class="cancel-box">
+        <summary>Cancel this booking</summary>
+        <form method="post" action="{{ url_for('staff.cancel', reference=booking.reference) }}" class="action-form">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <label class="form-field">Reason (sent to the customer)
+            <input name="reason" maxlength="300" placeholder="e.g. Customer asked to cancel">
+          </label>
+          <button type="submit" class="outline-button full-width danger">Cancel booking</button>
+        </form>
+      </details>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

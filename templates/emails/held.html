@@ -1,0 +1,18 @@
+{% extends "emails/base.html" %}
+{% from "emails/_trip.html" import trip %}
+{% block content %}
+<p>Hello {{ booking.travellers[0].first_name }},</p>
+<p>Your seat is held. Here is your booking.</p>
+<p style="font-size:13px;color:#5B7088;margin-bottom:2px;">BOOKING REFERENCE</p>
+<p style="font-size:26px;font-weight:bold;letter-spacing:2px;color:#091D44;margin-top:0;">{{ booking.reference }}</p>
+{% if booking.airline_reference %}<p style="color:#5B7088;">Airline reference: {{ booking.airline_reference }}</p>{% endif %}
+{{ trip(booking) }}
+<p style="background:#FEFAF3;border:1px solid #EFE3C4;border-radius:10px;padding:12px 16px;">
+  <strong>Pay before {{ booking.deadline_text }}</strong><br>
+  If we do not receive payment by then, the airline releases the seat and the fare may change.
+</p>
+<p><strong>How to pay</strong><br>
+Come to our office with your booking reference and the passport of each traveller. Our team confirms the fare, takes your payment and issues your ticket.</p>
+<p>You can see this booking at any time on <a href="{{ site_url }}/manage" style="color:#8A6A10;">Manage booking</a> with your reference and surname.</p>
+<p>Thank you for booking with Jettofly.</p>
+{% endblock %}
