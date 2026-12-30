@@ -22,6 +22,7 @@ from datetime import date, datetime, timedelta
 
 from dotenv import load_dotenv
 from flask import Flask, abort, redirect, render_template, request, session, url_for
+from markupsafe import Markup
 
 import amadeus
 import mock_amadeus
@@ -94,6 +95,27 @@ def shared_values():
         "year": date.today().year,
         "csrf_token": csrf_token,
     }
+
+
+# ---------- Icons ----------
+
+ICONS = {}
+
+
+def icon(name, extra_class=""):
+    """
+    Put a Google Material Symbols icon from static/icons straight into the
+    page, so it shows at once with no icon font to download.
+    """
+    if name not in ICONS:
+        with open(os.path.join(app.root_path, "static", "icons", name + ".svg")) as file:
+            ICONS[name] = file.read()
+    classes = ("icon " + extra_class).strip()
+    svg = ICONS[name].replace("<svg ", '<svg class="' + classes + '" aria-hidden="true" focusable="false" ', 1)
+    return Markup(svg)
+
+
+app.jinja_env.globals["icon"] = icon
 
 
 # ---------- Form safety ----------

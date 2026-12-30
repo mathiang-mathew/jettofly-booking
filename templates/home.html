@@ -8,8 +8,8 @@
     <h1>Ready for flight?</h1>
     <p class="hero-sub">Fly like you own it.</p>
     <ul class="hero-points">
-      <li><span class="icon" aria-hidden="true">verified_user</span>IATA accredited</li>
-      <li><span class="icon" aria-hidden="true">payments</span>Book online, pay at our Juba office</li>
+      <li>{{ icon('verified_user') }}IATA accredited</li>
+      <li>{{ icon('payments') }}Book online, pay at our Juba office</li>
     </ul>
   </div>
 </section>
@@ -48,7 +48,7 @@
         <input id="from" name="from" list="airport-list" value="{{ values['from'] }}" autocomplete="off" required>
       </div>
       <button type="button" class="swap-button" data-swap aria-label="Swap from and to">
-        <span class="icon" aria-hidden="true">swap_horiz</span>
+        {{ icon('swap_horiz') }}
       </button>
       <div class="field field-wide">
         <label for="to">To</label>

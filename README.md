@@ -37,6 +37,7 @@ last ticketing date.
 | `mock/` | Amadeus's official example replies, used by the tests |
 | `templates/` | The HTML pages |
 | `static/` | Styles, scripts and images |
+| `static/icons/` | Google Material Symbols icons (Apache 2.0 licence), shown straight in the page |
 | `tests/` | Automatic checks |
 
 ## Run it on your Mac

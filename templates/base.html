@@ -7,7 +7,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..24,400,0,0&display=block">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
@@ -22,7 +21,7 @@
   <div class="wrap header-row">
     <a href="{{ url_for('home') }}" class="logo"><img src="{{ url_for('static', filename='img/logo.png') }}" alt="Jettofly Travelling Agency" width="105" height="44"></a>
     <button type="button" class="menu-button" data-menu-toggle aria-expanded="false" aria-controls="main-nav">
-      <span class="icon" aria-hidden="true">menu</span><span class="visually-hidden">Menu</span>
+      {{ icon('menu') }}<span class="visually-hidden">Menu</span>
     </button>
     <nav id="main-nav" class="main-nav" aria-label="Main">
       <a href="{{ url_for('home') }}" {% if request.endpoint != 'manage' %}class="is-current"{% endif %}>Flights</a>

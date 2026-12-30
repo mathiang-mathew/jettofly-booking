@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="wrap page-space">
-  <p><a class="back-link" href="{{ url_for('flights', **values) }}"><span class="icon" aria-hidden="true">arrow_back</span>Back to flights</a></p>
+  <p><a class="back-link" href="{{ url_for('flights', **values) }}">{{ icon('arrow_back') }}Back to flights</a></p>
   <h1 class="page-title">Your booking</h1>
   <p class="muted">{{ summary.route }} · {{ summary.details }}</p>
 
@@ -107,7 +107,7 @@
       <section class="checkout-step">
         <h2><span class="step-number">4</span>How payment works</h2>
         <div class="notice pay-notice">
-          <span class="icon" aria-hidden="true">payments</span>
+          {{ icon('payments') }}
           <p><strong>No payment online today.</strong> When you hold your seat, we reserve it with the airline and give you a booking reference and a payment deadline. Pay at our Juba office before the deadline and our team issues your ticket.</p>
         </div>
       </section>

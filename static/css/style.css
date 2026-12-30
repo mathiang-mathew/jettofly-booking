@@ -55,18 +55,13 @@ input, select, button { font: inherit; }
   white-space: nowrap;
 }
 
-/* Google's Material Symbols icon font */
+/* Icons: Google Material Symbols, drawn as small images (static/icons). */
 .icon {
-  font-family: "Material Symbols Outlined";
-  font-size: 18px;
-  line-height: 1;
-  font-weight: normal;
-  font-style: normal;
-  letter-spacing: normal;
-  text-transform: none;
-  white-space: nowrap;
-  direction: ltr;
-  -webkit-font-smoothing: antialiased;
+  width: 1.2em;
+  height: 1.2em;
+  flex: 0 0 auto;
+  fill: currentColor;
+  vertical-align: middle;
 }
 
 :focus-visible { outline: 3px solid var(--gold-warm); outline-offset: 2px; }
@@ -145,7 +140,7 @@ input, select, button { font: inherit; }
   justify-content: center;
   cursor: pointer;
 }
-.menu-button .icon { font-size: 24px; }
+.menu-button .icon { width: 24px; height: 24px; }
 
 /* ---------- Home: hero ---------- */
 
@@ -398,7 +393,7 @@ input, select, button { font: inherit; }
 .notice[hidden] { display: none; }
 .notice-error { flex: 1 1 100%; background: #FDF1F0; border-color: #F2C9C4; color: #8A1C12; }
 .pay-notice { display: flex; align-items: center; gap: 12px; background: #FEFAF3; border-color: #EFE3C4; }
-.pay-notice .icon { font-size: 22px; color: var(--gold-text); }
+.pay-notice .icon { width: 24px; height: 24px; color: var(--gold-text); }
 .empty-results, .message-box { flex: 1 1 100%; text-align: center; padding: 40px 24px; }
 .empty-results h2, .message-box h1 { font-size: 20px; margin-bottom: 8px; }
 .empty-results p, .message-box p { color: var(--grey); margin-bottom: 18px; }
@@ -467,7 +462,7 @@ input, select, button { font: inherit; }
 .stops { color: var(--amber); }
 .leg-bags { flex: 0 0 150px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--grey); }
 .leg-bags > span { display: flex; align-items: center; gap: 6px; }
-.leg-bags .icon { font-size: 16px; }
+.leg-bags .icon { width: 16px; height: 16px; }
 
 .card-details { border-top: 1px solid var(--line); background: #FAFBFD; border-radius: 0 0 12px 12px; }
 .card-details summary {

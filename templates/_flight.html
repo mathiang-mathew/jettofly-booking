@@ -51,7 +51,7 @@
           </div>
         </div>
         <div class="leg-bags">
-          {% if offer.baggage %}<span><span class="icon" aria-hidden="true">luggage</span>{{ offer.baggage }}</span>{% endif %}
+          {% if offer.baggage %}<span>{{ icon('luggage') }}{{ offer.baggage }}</span>{% endif %}
         </div>
       </div>
     {% endfor %}
@@ -60,7 +60,7 @@
   <details class="card-details">
     <summary>
       <span class="fare-name">{{ offer.brand or offer.cabin or "Economy" }}</span>
-      <span class="details-link">Flight details<span class="icon" aria-hidden="true">expand_more</span></span>
+      <span class="details-link">Flight details{{ icon('expand_more') }}</span>
     </summary>
     <div class="details-body">
       {% for leg in offer.legs %}
