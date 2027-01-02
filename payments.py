@@ -24,19 +24,26 @@ METHODS = {
 # Shown to the customer in this order. Empty ones are left out.
 BANK_FIELDS = [
     ("BANK_ACCOUNT_NAME", "Account name"),
-    ("BANK_NAME", "Bank"),
     ("BANK_ACCOUNT_NUMBER", "Account number"),
-    ("BANK_ROUTING_NUMBER", "Routing number (ABA)"),
+    ("BANK_NAME", "Bank"),
+    ("BANK_BRANCH", "Branch"),
+    ("BANK_BRANCH_CODE", "Branch code"),
     ("BANK_SWIFT", "SWIFT code"),
-    ("BANK_ADDRESS", "Bank address"),
+]
+
+# Extra details a bank outside South Sudan needs to send US dollars:
+# the US bank that Ecobank South Sudan uses, and Ecobank's account there.
+CORRESPONDENT_FIELDS = [
+    ("BANK_CORRESPONDENT_NAME", "Correspondent bank"),
+    ("BANK_CORRESPONDENT_SWIFT", "Correspondent SWIFT code"),
+    ("BANK_CORRESPONDENT_ACCOUNT", "Ecobank's account at the correspondent bank"),
 ]
 
 # Used only in test mode when no real details are set, so the page can be checked.
 SAMPLE_BANK = {
     "BANK_ACCOUNT_NAME": "Jettofly Travelling Agency (sample)",
-    "BANK_NAME": "Sample Bank, test only",
     "BANK_ACCOUNT_NUMBER": "000000000",
-    "BANK_ROUTING_NUMBER": "000000000",
+    "BANK_NAME": "Sample Bank, test only",
     "BANK_SWIFT": "SAMPLEXX",
 }
 
@@ -67,6 +74,14 @@ def bank_details():
     if not values["BANK_ACCOUNT_NUMBER"]:
         return []
     return [(label, values[key]) for key, label in BANK_FIELDS if values[key]]
+
+
+def correspondent_details():
+    """Extra details for transfers from outside South Sudan, or [] if none are set."""
+    if not os.environ.get("BANK_ACCOUNT_NUMBER", "").strip():
+        return []
+    values = [(label, os.environ.get(key, "").strip()) for key, label in CORRESPONDENT_FIELDS]
+    return [(label, value) for label, value in values if value]
 
 
 def hold_days(method):

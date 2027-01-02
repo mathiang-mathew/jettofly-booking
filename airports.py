@@ -24,6 +24,14 @@ AIRPORTS = {
     "LOS": ("Lagos", "Nigeria"),
 }
 
+# Airport code: country code, used for the markup rules (Africa or long-haul).
+# Amadeus also sends the country of every airport, which is used first.
+AIRPORT_COUNTRY = {
+    "JUB": "SS", "NBO": "KE", "EBB": "UG", "ADD": "ET", "KGL": "RW", "DAR": "TZ",
+    "JNB": "ZA", "CAI": "EG", "DXB": "AE", "DOH": "QA", "JED": "SA", "IST": "TR",
+    "LHR": "GB", "DEL": "IN", "LOS": "NG",
+}
+
 # Airline code: name
 AIRLINES = {
     "KQ": "Kenya Airways",

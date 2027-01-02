@@ -6,7 +6,14 @@
   <div class="notice message-box">
     <h1>{{ title }}</h1>
     <p>{{ text }}</p>
-    <a class="button" href="{{ url_for('home') }}">Search flights</a>
+    {% if link %}
+      <p class="message-actions">
+        <a class="button whatsapp-button" href="{{ link }}" target="_blank" rel="noopener">{{ icon('whatsapp') }}{{ link_text }}</a>
+        <a class="outline-button" href="{{ url_for('home') }}">Search again</a>
+      </p>
+    {% else %}
+      <a class="button" href="{{ url_for('home') }}">Search flights</a>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

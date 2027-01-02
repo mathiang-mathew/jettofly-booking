@@ -18,10 +18,13 @@
       <div>
         <p class="price-label">TOTAL FARE</p>
         <p class="price">{{ offer.price_text }}</p>
-        <p class="price-note">{{ summary.travellers }}, taxes included</p>
+        <p class="price-note">{{ summary.travellers }}, taxes and service fee included</p>
+        {% if book_link and offer.sell_online == false %}<p class="price-note">{{ offer.ticket_type }}: booked with our team</p>{% endif %}
         {% if offer.seats_left and offer.seats_left <= 4 %}<p class="seats-left">{{ offer.seats_left }} seat{% if offer.seats_left != 1 %}s{% endif %} left at this fare</p>{% endif %}
       </div>
-      {% if book_link %}
+      {% if book_link and offer.sell_online == false %}
+        <a class="button whatsapp-button" href="{{ team_booking_link(offer, summary) }}" target="_blank" rel="noopener">{{ icon('whatsapp') }}Book with our team</a>
+      {% elif book_link %}
         <a class="button" href="{{ book_link }}">Book now</a>
       {% endif %}
     </div>

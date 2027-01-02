@@ -14,6 +14,8 @@ import string
 from copy import deepcopy
 from datetime import datetime, timedelta
 
+from airports import AIRPORT_COUNTRY
+
 # Hours ahead of UTC, used to work out local arrival times.
 UTC_OFFSET = {
     "JUB": 2, "NBO": 3, "EBB": 3, "ADD": 3, "KGL": 2, "DAR": 3, "JNB": 2, "CAI": 2,
@@ -146,6 +148,7 @@ def search_reply(search):
         "dictionaries": {
             "carriers": {code: CARRIER_NAMES.get(code, code) for code in {offer["validatingAirlineCodes"][0] for offer in offers}},
             "currencies": {"USD": "US DOLLAR"},
+            "locations": {code: {"countryCode": country} for code, country in AIRPORT_COUNTRY.items()},
         },
     }
 

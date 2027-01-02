@@ -78,7 +78,7 @@
     <dl>
       <div><dt>Fare</dt><dd>{{ "${:,.2f}".format(booking.offer.base) }}</dd></div>
       <div><dt>Taxes and fees</dt><dd>{{ "${:,.2f}".format(booking.offer.taxes) }}</dd></div>
-      <div><dt>Service fee</dt><dd>{{ "${:,.2f}".format(booking.offer.fee) }}</dd></div>
+      <div><dt>Service fee{% if booking.offer.ticket_type %}<br><small class="muted">{{ booking.offer.ticket_type }}</small>{% endif %}</dt><dd>{{ "${:,.2f}".format(booking.offer.fee) }}</dd></div>
       <div class="summary-total"><dt>Total</dt><dd>{{ booking.price_text }}</dd></div>
       <div><dt>Customer chose</dt><dd>{{ booking.payment_name }}</dd></div>
       {% if booking.amount_paid %}<div><dt>Paid</dt><dd>{{ "${:,.2f}".format(booking.amount_paid) }}, {{ booking.paid_by or 'paid' }}, ref {{ booking.receipt_number }}</dd></div>{% endif %}

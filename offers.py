@@ -3,7 +3,7 @@ Turns Amadeus replies into simple offers for the pages.
 
 Amadeus sends each flight offer as one complete trip: one "itinerary" for
 a one-way trip, two for a return trip, with the total price for everyone.
-This file reads those offers and adds Jettofly's service fee.
+This file reads those offers. markup.py then adds Jettofly's service fee.
 
 Each offer it returns looks like this:
     {
@@ -36,13 +36,14 @@ CABIN_NAMES = {
 }
 
 
-def parse_offers(data, fee_per_traveller=0):
+def parse_offers(data):
     """Read a Flight Offers Search reply. Returns offers, cheapest first."""
     carriers = data.get("dictionaries", {}).get("carriers", {})
+    locations = data.get("dictionaries", {}).get("locations", {})
     offers = []
     for raw in data.get("data", []):
         try:
-            offers.append(make_offer(raw, carriers, fee_per_traveller))
+            offers.append(make_offer(raw, carriers, locations))
         except (KeyError, IndexError, ValueError):
             # Skip an offer we cannot read rather than break the whole page.
             continue
@@ -50,11 +51,12 @@ def parse_offers(data, fee_per_traveller=0):
     return offers
 
 
-def parse_priced_offer(data, fee_per_traveller=0):
+def parse_priced_offer(data):
     """Read a Flight Offers Price reply. Returns the confirmed offer."""
     raw = data["data"]["flightOffers"][0]
     carriers = data.get("dictionaries", {}).get("carriers", {})
-    return make_offer(raw, carriers, fee_per_traveller)
+    locations = data.get("dictionaries", {}).get("locations", {})
+    return make_offer(raw, carriers, locations)
 
 
 def parse_order(data):
@@ -70,23 +72,29 @@ def parse_order(data):
     }
 
 
-def make_offer(raw, carriers, fee_per_traveller):
-    """Build one offer (what a results card shows) from one Amadeus flight offer."""
+def make_offer(raw, carriers, locations=None):
+    """
+    Build one offer (what a results card shows) from one Amadeus flight offer.
+    The price here is the airline fare only. markup.add_markup() adds the fee.
+    """
     legs = []
     for number, itinerary in enumerate(raw["itineraries"]):
         leg = make_leg(itinerary)
         leg["label"] = "Depart" if number == 0 else "Return"
         legs.append(leg)
 
-    # Infants on a lap do not pay the service fee.
-    paying = [p for p in raw.get("travelerPricings", []) if p.get("travelerType") != "HELD_INFANT"]
-    fee = fee_per_traveller * max(len(paying), 1)
+    # The country of each airport on the trip, when Amadeus sends it.
+    countries = {}
+    for code, place in (locations or {}).items():
+        if place.get("countryCode"):
+            countries[code] = place["countryCode"]
 
     price = raw["price"]
     fare_total = float(price.get("grandTotal") or price["total"])
     base = float(price.get("base", fare_total))
     currency = price.get("currency", "USD")
-    total = fare_total + fee
+    fee = 0
+    total = fare_total
 
     first_code = raw.get("validatingAirlineCodes", [legs[0]["segments"][0]["carrier"]])[0]
     details = first_fare_details(raw)
@@ -112,6 +120,7 @@ def make_offer(raw, carriers, fee_per_traveller):
         "max_stops": max(leg["stops"] for leg in legs),
         "first_departure": legs[0]["dep_minutes"],
         "time_of_day": time_of_day(legs[0]["dep_minutes"]),
+        "countries": countries,
         "raw": raw,
     }
 

@@ -37,6 +37,7 @@ last ticketing date.
 | `security.py` | Form tokens, rate limits, the robot check and security headers |
 | `amadeus.py` | Talks to Amadeus: sign-in, search, price, hold |
 | `payments.py` | Cash or bank transfer: when each is offered, and the bank details |
+| `markup.py` | Jettofly's markup rules: ticket types, the 10% limit and the $10 minimum |
 | `offers.py` | Turns Amadeus replies into simple offers for the pages |
 | `mock_amadeus.py` | Pretend Amadeus replies, for testing without keys |
 | `airports.py` | Airport and airline names |
@@ -109,6 +110,28 @@ To switch to Amadeus when the keys arrive:
    With `AMADEUS_SAVE_REPLIES=1`, each reply is saved in `replies/`.
    Compare those files with `offers.py`. If Amadeus's format for Jettofly
    differs from the public specs, only `amadeus.py` and `offers.py` change.
+
+## Markup (service fee)
+
+The fee on each ticket follows Jettofly's "Airline markup guide":
+
+| Ticket type | Markup | Sold |
+| --- | --- | --- |
+| Short regional economy (Juba, Addis Ababa, Nairobi, Entebbe only) | $10 | Online |
+| Other Africa economy | $20 | Online |
+| Badr Airlines economy | $20 | Online |
+| Long-haul economy (outside Africa) | $30 | Online |
+| Local airlines | $30 | With the team |
+| Multi-city or peak season (also two airlines on one trip) | $40 | With the team |
+| Business class | $50 | With the team |
+| Urgent or same-day | $50 | With the team |
+| Group or corporate | $50 | With the team |
+
+If more than one type matches, the higher markup is used, never both. Each
+ticket's markup is then limited to 10% of its airline fare, but is never
+less than $10, as in the guide's Calculator sheet. Flights sold "with the
+team" still show in the results, with a **Book with our team** button that
+opens WhatsApp with the flight details typed in.
 
 ## Paying for a booking
 
@@ -190,10 +213,12 @@ flask --app app send-reminders
 
 | Setting | Now | Question for Jettofly |
 | --- | --- | --- |
-| `SERVICE_FEE_USD` | 20 | Service fee per traveller? |
+| `PEAK_SEASON` | Empty (no peak season) | Which dates are peak season? |
+| `URGENT_DAYS` | 1 (today or tomorrow) | What counts as urgent? |
+| Infants on a lap | No markup | Should infant tickets carry a markup too? |
 | `HOLD_DAYS` | 1 | How long may an unpaid seat be held for cash? |
 | `BANK_HOLD_DAYS` | 3 | How long for a bank transfer? Testing with Amadeus will show what airlines allow |
-| Bank details (`BANK_*`) | Empty (sample details in test mode) | Jettofly's USD account details |
+| Bank details (`BANK_*`) | Ecobank USD account, in `.env` only | Confirm the correspondent account number with Ecobank |
 | Travel insurance | "Ask us" | Price, if it should show online |
 | Office hours (`pages.py`) | Saturday only | Weekday and Sunday hours |
 | Home page "from" fares (`pages.py`, `HOME`) | Sample fares from the design | Jettofly's real starting fares |

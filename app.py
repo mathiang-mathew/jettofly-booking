@@ -21,6 +21,7 @@ import secrets
 import threading
 import time
 from datetime import date, datetime, timedelta
+from urllib.parse import quote
 
 import click
 import pyotp
@@ -39,6 +40,7 @@ from blog_posts import POSTS, TOPICS, contents, find_post, related_posts  # noqa
 from mailer import send_email  # noqa: E402
 from models import Booking, StaffUser, add_missing_columns, db, expire_overdue, juba_now, log, remove_old_personal_data  # noqa: E402
 import payments  # noqa: E402
+from markup import add_markup  # noqa: E402
 from offers import format_price, parse_offers, parse_order, parse_priced_offer  # noqa: E402
 from pages import CONTACT_FIELDS, EMAIL, HOME, OFFICE_HOURS, PAGES  # noqa: E402
 from security import (  # noqa: E402
@@ -122,11 +124,6 @@ def number_setting(name, default):
         return float(default)
 
 
-def service_fee():
-    """Jettofly's fee per traveller in USD (infants on a lap pay none)."""
-    return number_setting("SERVICE_FEE_USD", 0)
-
-
 @app.context_processor
 def shared_values():
     """Values every page template can use."""
@@ -164,6 +161,7 @@ def icon(name, extra_class=""):
 
 app.jinja_env.globals["icon"] = icon
 app.jinja_env.globals["bank_details"] = payments.bank_details
+app.jinja_env.globals["correspondent_details"] = payments.correspondent_details
 
 
 # ---------- Memory ----------
@@ -323,7 +321,9 @@ def find_offers(search):
             app.logger.warning("Amadeus search failed: %s", error)
             return [], str(error)
 
-    offers = parse_offers(reply, service_fee())
+    # Add Jettofly's markup to each fare, then show the cheapest first.
+    offers = [add_markup(offer, search) for offer in parse_offers(reply)]
+    offers.sort(key=lambda offer: (offer["price"], offer["total_minutes"]))
     SEARCH_CACHE[key] = {"time": time.time(), "offers": offers}
     keep_size(SEARCH_CACHE)
     return offers, None
@@ -373,7 +373,7 @@ def best_deals(offers):
 
 # ---------- Step 2: check the price ----------
 
-def confirm_price(offer):
+def confirm_price(offer, search):
     """
     Ask Amadeus to confirm the fare before taking passenger details.
     Returns (priced offer, note about a price change, problem message).
@@ -387,7 +387,10 @@ def confirm_price(offer):
             app.logger.warning("Amadeus pricing failed: %s", error)
             return None, None, "This fare is no longer available. Please choose another flight."
 
-    priced = parse_priced_offer(reply, service_fee())
+    priced = parse_priced_offer(reply)
+    # The pricing reply may not list every airport's country, so keep the search's.
+    priced["countries"] = dict(offer.get("countries", {}), **priced["countries"])
+    add_markup(priced, search)
     note = None
     if abs(priced["price"] - offer["price"]) >= 0.01:
         note = "The airline changed this fare from " + offer["price_text"] + " to " + priced["price_text"] + " since you searched."
@@ -525,6 +528,36 @@ def find_search(search_id, offer_id):
     return saved, saved["offers"][offer_id]
 
 
+def team_booking_text(offer, summary):
+    """The WhatsApp message a customer sends to book a flight with the team."""
+    lines = ["Hello Jettofly, I would like to book this flight:"]
+    for leg in offer["legs"]:
+        flights = ", ".join(segment["flight_number"] for segment in leg["segments"])
+        lines.append(leg["label"] + " " + leg["date_text"] + ": " + leg["from"] + " " + leg["dep_time"] + " to " + leg["to"] + " " + leg["arr_time"] + " (" + flights + ")")
+    lines.append(offer["airline"] + ", " + offer["cabin"] + ", " + summary["travellers"])
+    lines.append("Price shown on the website: " + offer["price_text"])
+    return "\n".join(lines)
+
+
+def team_booking_link(offer, summary):
+    return "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + quote(team_booking_text(offer, summary))
+
+
+app.jinja_env.globals["team_booking_link"] = team_booking_link
+
+
+def team_booking_page(offer, search):
+    """For tickets the team sells by WhatsApp or at the office, such as business class."""
+    summary = search_summary(search)
+    return render_template(
+        "message.html",
+        title="Our team books this flight for you",
+        text=offer["ticket_type"] + " tickets are booked with our team, so we can check the fare and seats with you. Send us the flight details on WhatsApp and we reply with a confirmed price.",
+        link=team_booking_link(offer, summary),
+        link_text="Book on WhatsApp",
+    ), 200
+
+
 def expired_page():
     return render_template(
         "message.html",
@@ -601,9 +634,13 @@ def book(search_id, offer_id):
 
     if request.method == "GET":
         # Step 2: check the fare is still open before asking for details.
-        priced, note, problem = confirm_price(offer)
+        if not offer.get("sell_online", True):
+            return team_booking_page(offer, search)
+        priced, note, problem = confirm_price(offer, search)
         if problem:
             return render_template("message.html", title="Fare no longer available", text=problem), 409
+        if not priced["sell_online"]:
+            return team_booking_page(priced, search)
         saved["priced"][offer_id] = priced
         return show_form(priced, note)
 
@@ -612,6 +649,8 @@ def book(search_id, offer_id):
     priced = saved["priced"].get(offer_id)
     if not priced:
         return expired_page()
+    if not priced.get("sell_online", True):
+        return team_booking_page(priced, search)
 
     travellers, contact, extras, errors = read_booking_form(request.form, search)
     method = request.form.get("payment_method", "")

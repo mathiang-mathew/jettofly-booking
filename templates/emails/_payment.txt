@@ -3,8 +3,12 @@ Send {{ booking.price_text }} to our account below. Use {{ booking.reference }} 
 Transfer fees are paid by the sender, so please make sure we receive the full amount.
 
 {% for label, value in bank_details() %}{{ label }}: {{ value }}
-{% endfor %}Payment reference: {{ booking.reference }}
-
+{% endfor %}Currency: US dollars (USD)
+Payment reference: {{ booking.reference }}
+{% if correspondent_details() %}
+Sending from a bank outside South Sudan? Your bank also needs:
+{% for label, value in correspondent_details() %}{{ label }}: {{ value }}
+{% endfor %}{% endif %}
 When you have paid, send your transfer receipt on WhatsApp to {{ whatsapp_display }} or reply to this email.
 We issue your ticket once the money reaches our account.
 

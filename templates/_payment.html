@@ -13,8 +13,16 @@
         <p class="price-label">JETTOFLY BANK ACCOUNT (USD)</p>
         <table class="bank-table">
           {% for label, value in bank %}<tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
+          <tr><th scope="row">Currency</th><td>US dollars (USD)</td></tr>
           <tr><th scope="row">Payment reference</th><td>{{ booking.reference }}</td></tr>
         </table>
+        {% set abroad = correspondent_details() %}
+        {% if abroad %}
+          <p class="price-label">SENDING FROM A BANK OUTSIDE SOUTH SUDAN? YOUR BANK ALSO NEEDS</p>
+          <table class="bank-table">
+            {% for label, value in abroad %}<tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
+          </table>
+        {% endif %}
       </div>
     {% endif %}
     <p class="warning-note">Jettofly will never change its bank details by message or email. If you receive different details, call us on <a href="tel:+211922199004">+211 922 199 004</a> before you pay.</p>

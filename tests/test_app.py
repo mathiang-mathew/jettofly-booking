@@ -11,7 +11,7 @@ import os
 import re
 import sys
 import tempfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -20,7 +20,7 @@ sys.path.insert(0, ROOT)
 TEST_FOLDER = tempfile.mkdtemp(prefix="jettofly-tests-")
 OUTBOX = os.path.join(TEST_FOLDER, "outbox")
 os.environ["FLIGHT_DATA"] = "mock"
-os.environ["SERVICE_FEE_USD"] = "20"
+os.environ["PEAK_SEASON"] = ""
 # Set TEST_DATABASE_URL to run the tests on PostgreSQL instead of a temporary file.
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or "sqlite:///" + os.path.join(TEST_FOLDER, "test.db")
 os.environ["MAIL_OUTBOX"] = OUTBOX
@@ -36,6 +36,7 @@ from werkzeug.security import generate_password_hash  # noqa: E402
 import amadeus  # noqa: E402
 import mock_amadeus  # noqa: E402
 from airports import find_airport  # noqa: E402
+from markup import add_markup, markup_for_fare, ticket_types  # noqa: E402
 from app import app  # noqa: E402
 from models import Booking, StaffUser, db, expire_overdue, juba_now, remove_old_personal_data  # noqa: E402
 from security import limiter  # noqa: E402
@@ -110,20 +111,115 @@ def test_official_order_example():
 # ---------- Mock replies follow the same format ----------
 
 def test_mock_search_return_trip():
-    offers = parse_offers(mock_amadeus.search_reply(make_search()), fee_per_traveller=20)
+    offers = parse_offers(mock_amadeus.search_reply(make_search()))
     assert offers
     for offer in offers:
         assert len(offer["legs"]) == 2
         assert offer["legs"][0]["from"] == "JUB"
         assert offer["legs"][1]["to"] == "JUB"
-        assert offer["fee"] == 20
+        assert offer["fee"] == 0
+        assert offer["countries"]["NBO"] == "KE"
     prices = [offer["price"] for offer in offers]
     assert prices == sorted(prices)
 
 
-def test_infant_pays_no_service_fee():
-    offers = parse_offers(mock_amadeus.search_reply(make_search(adults=1, infants=1)), fee_per_traveller=20)
-    assert offers[0]["fee"] == 20
+# ---------- Markup rules from Jettofly's guide ----------
+
+def test_calculator_examples():
+    # The three examples on the Calculator sheet.
+    assert markup_for_fare(270, 10) == 10   # Short regional: Juba to Nairobi
+    assert markup_for_fare(700, 30) == 30   # Long-haul: Juba to Istanbul
+    assert markup_for_fare(200, 50) == 20   # Urgent, cheap ticket: the 10% limit applies
+    assert markup_for_fare(50, 20) == 10    # Never below $10
+    assert markup_for_fare(125, 50) == 13   # 12.5 rounds up, as in Excel
+
+
+def single_offer(destination="NBO", adults=1, infants=0, days_away=20, trip="one_way"):
+    search = make_search(trip=trip, destination=destination, adults=adults, infants=infants)
+    search["depart"] = (date.today() + timedelta(days=days_away)).isoformat()
+    offer = parse_offers(mock_amadeus.search_reply(search))[0]
+    return offer, search
+
+
+def route_offer(*stops):
+    """An offer flying through the given airports, one segment per hop."""
+    offer, search = single_offer("NBO")
+    segment = offer["legs"][0]["segments"][0]
+    offer["legs"] = [{"segments": [dict(segment, **{"from": a, "to": b}) for a, b in zip(stops, stops[1:])]}]
+    return offer, search
+
+
+def test_ticket_type_by_route():
+    assert ticket_types(*route_offer("JUB", "NBO")) == ["short_regional"]
+    assert ticket_types(*route_offer("JUB", "ADD", "EBB")) == ["short_regional"]
+    assert ticket_types(*route_offer("JUB", "NBO", "JNB")) == ["africa"]
+    assert ticket_types(*route_offer("JUB", "ADD", "DXB")) == ["long_haul"]
+    assert ticket_types(*route_offer("JUB", "ADD", "IST")) == ["long_haul"]
+    # An airport we do not know: treated as long-haul.
+    assert ticket_types(*route_offer("JUB", "XXX")) == ["long_haul"]
+
+
+def test_website_total_is_fare_plus_markup():
+    offer, search = single_offer("IST", adults=2)
+    add_markup(offer, search)
+    fares = [float(p["price"]["total"]) for p in offer["raw"]["travelerPricings"]]
+    expected = sum(min(30, max(10, int(fare * 0.1 + 0.5))) for fare in fares)
+    assert offer["fee"] == expected
+    assert offer["price"] == offer["fare_total"] + expected
+    assert offer["ticket_type"] == "Long-haul economy"
+    assert offer["sell_online"]
+
+
+def test_infant_on_lap_gets_no_markup():
+    offer, search = single_offer("NBO", adults=1, infants=1)
+    add_markup(offer, search)
+    adult = [p for p in offer["raw"]["travelerPricings"] if p["travelerType"] == "ADULT"][0]
+    assert offer["fee"] == markup_for_fare(float(adult["price"]["total"]), 10 if offer["ticket_type"] == "Short regional economy" else 20)
+
+
+def test_higher_markup_wins_and_team_only_types():
+    # Departing tomorrow: urgent ($50, team only) beats the route's markup.
+    offer, search = single_offer("IST", days_away=1)
+    add_markup(offer, search)
+    assert offer["ticket_type"] == "Urgent or same-day"
+    assert not offer["sell_online"]
+
+    # Business class is booked with the team.
+    offer, search = single_offer("NBO")
+    offer["cabin"] = "Business"
+    add_markup(offer, search)
+    assert offer["ticket_type"] == "Business class" and not offer["sell_online"]
+
+    # Two airlines on one trip count as "Multi-city or peak season".
+    offer, search = single_offer("NBO")
+    offer["legs"][0]["segments"][0]["carrier"] = "ZZ"
+    offer["legs"][0]["segments"].append(dict(offer["legs"][0]["segments"][0], carrier="YY"))
+    assert "multi_peak" in ticket_types(offer, search)
+
+
+def test_badr_airlines_is_sold_online():
+    offer, search = single_offer("NBO")
+    for leg in offer["legs"]:
+        for segment in leg["segments"]:
+            segment["carrier"] = "J4"
+    add_markup(offer, search)
+    assert offer["ticket_type"] == "Badr Airlines economy" and offer["sell_online"]
+
+
+def test_peak_season(monkeypatch):
+    offer, search = single_offer("NBO", days_away=30)
+    depart = datetime.strptime(search["depart"], "%Y-%m-%d")
+    monkeypatch.setenv("PEAK_SEASON", depart.strftime("%m-%d") + ":" + depart.strftime("%m-%d"))
+    add_markup(offer, search)
+    assert offer["ticket_type"] == "Multi-city or peak season" and not offer["sell_online"]
+
+
+def test_team_only_flight_opens_whatsapp():
+    client = app.test_client()
+    depart = (date.today() + timedelta(days=1)).isoformat()
+    page = client.get("/flights", query_string={"trip": "one_way", "from": "Juba (JUB)", "to": "Nairobi (NBO)", "depart": depart}).get_data(as_text=True)
+    assert "Book with our team" in page
+    assert "/book/" not in page.split("Book with our team")[0].rsplit("flight-card", 1)[-1]
 
 
 def test_order_request_body():
@@ -508,7 +604,7 @@ def test_bank_transfer_booking_shows_bank_details():
 
     page = client.get("/booking/" + reference).get_data(as_text=True)
     assert "How to pay: Bank transfer" in page
-    assert "Routing number" in page
+    assert "SWIFT code" in page and "US dollars (USD)" in page
     assert "Transfer fees are paid by the sender" in page
     assert "never change its bank details" in page
 
@@ -532,7 +628,7 @@ def test_cash_booking_explains_office_or_collection():
     page = client.get("/booking/" + reference).get_data(as_text=True)
     assert "How to pay: Cash" in page
     assert "collect the cash" in page
-    assert "Routing number" not in page
+    assert "SWIFT code" not in page
     staff = app.test_client()
     token = staff_login(staff)
     staff.post("/staff/booking/" + reference + "/paid", data={"csrf": token, "paid_how": "collected", "amount": "400", "receipt": "R-77"})
@@ -555,3 +651,21 @@ def test_old_databases_get_the_new_columns():
             db.engines[None] = old_engine
     columns = [column["name"] for column in sqlalchemy.inspect(engine).get_columns("booking")]
     assert "payment_method" in columns and "paid_by" in columns
+
+
+def test_real_bank_settings_and_correspondent_bank(monkeypatch):
+    for key, value in {
+        "BANK_ACCOUNT_NAME": "TEST AGENCY LTD", "BANK_ACCOUNT_NUMBER": "1234567890",
+        "BANK_NAME": "Test Bank", "BANK_BRANCH": "Test Branch, Juba", "BANK_BRANCH_CODE": "T1",
+        "BANK_SWIFT": "TESTSSJB", "BANK_CORRESPONDENT_NAME": "Test Bank New York",
+        "BANK_CORRESPONDENT_SWIFT": "TESTUS33", "BANK_CORRESPONDENT_ACCOUNT": "999",
+    }.items():
+        monkeypatch.setenv(key, value)
+    client = app.test_client()
+    reference = hold_booking(client, last_name="Abroad", email="abroad@example.com", pay="bank")
+    page = client.get("/booking/" + reference).get_data(as_text=True)
+    assert "1234567890" in page and "Test Branch, Juba" in page
+    assert "sample" not in page.lower().split("how to pay")[1].split("your trip")[0]
+    assert "OUTSIDE SOUTH SUDAN" in page and "TESTUS33" in page
+    email = emails_to("abroad@example.com")[0]
+    assert "TESTUS33" in email and "1234567890" in email
