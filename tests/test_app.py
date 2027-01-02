@@ -249,6 +249,7 @@ def hold_booking(client, last_name="Deng", email="test@example.com", destination
         "csrf": token, "email": email, "country_code": "211", "phone": "912345678",
         "title_1": "Mr", "first_name_1": "John", "last_name_1": last_name, "dob_1": "1990-05-01",
         "gender_1": "MALE", "nationality_1": "South Sudan", "payment_method": pay,
+        "passport_number_1": "PA1234567", "passport_expiry_1": (date.today() + timedelta(days=900)).isoformat(), "passport_country_1": "SS", "agree_terms": "1"
     })
     assert held.status_code == 302
     return held.headers["Location"].rsplit("/", 1)[1]
@@ -320,6 +321,10 @@ def test_full_booking_flow():
         "dob_1": "1990-05-01",
         "gender_1": "MALE",
         "nationality_1": "South Sudan",
+        "passport_number_1": "PA1234567",
+        "passport_expiry_1": (date.today() + timedelta(days=900)).isoformat(),
+        "passport_country_1": "SS",
+        "agree_terms": "1",
         "payment_method": "cash",
     }
 
@@ -362,6 +367,7 @@ def test_other_browsers_cannot_open_a_booking_link():
         "csrf": token, "email": "a@example.com", "country_code": "211", "phone": "912345678",
         "title_1": "Ms", "first_name_1": "Mary", "last_name_1": "Akol", "dob_1": "1995-02-03",
         "gender_1": "FEMALE", "nationality_1": "South Sudan", "payment_method": "cash",
+        "passport_number_1": "PA1234567", "passport_expiry_1": (date.today() + timedelta(days=900)).isoformat(), "passport_country_1": "SS", "agree_terms": "1",
     })
     stranger = app.test_client()
     assert stranger.get(held.headers["Location"]).status_code == 302
@@ -576,6 +582,7 @@ def test_bank_transfer_only_for_trips_a_week_away():
         "csrf": csrf_from(client.get(book_link)), "email": "a@example.com", "country_code": "211", "phone": "912345678",
         "title_1": "Mr", "first_name_1": "John", "last_name_1": "Soon", "dob_1": "1990-05-01",
         "gender_1": "MALE", "nationality_1": "South Sudan", "payment_method": "bank",
+        "passport_number_1": "PA1234567", "passport_expiry_1": (date.today() + timedelta(days=900)).isoformat(), "passport_country_1": "SS", "agree_terms": "1",
     })
     assert refused.status_code == 400
     assert "Please choose cash" in refused.get_data(as_text=True)
@@ -591,6 +598,7 @@ def test_payment_method_is_required():
         "csrf": csrf_from(client.get(book_link)), "email": "a@example.com", "country_code": "211", "phone": "912345678",
         "title_1": "Mr", "first_name_1": "John", "last_name_1": "Nopay", "dob_1": "1990-05-01",
         "gender_1": "MALE", "nationality_1": "South Sudan",
+        "passport_number_1": "PA1234567", "passport_expiry_1": (date.today() + timedelta(days=900)).isoformat(), "passport_country_1": "SS", "agree_terms": "1"
     })
     assert missing.status_code == 400
     assert "Choose how you will pay" in missing.get_data(as_text=True)
@@ -669,3 +677,53 @@ def test_real_bank_settings_and_correspondent_bank(monkeypatch):
     assert "OUTSIDE SOUTH SUDAN" in page and "TESTUS33" in page
     email = emails_to("abroad@example.com")[0]
     assert "TESTUS33" in email and "1234567890" in email
+
+
+
+# ---------- Passport and terms ----------
+
+def test_passport_checks_and_terms():
+    client = app.test_client()
+    book_link, page = open_booking_form(client, 20)
+    assert "Passport information" in page and "Lead traveller" in page
+    assert 'name="dob_1_day"' in page and 'value="SS"' in page
+    base = {
+        "csrf": csrf_from(client.get(book_link)), "email": "p@example.com", "country_code": "211", "phone": "912345678",
+        "title_1": "Ms", "first_name_1": "Achol", "last_name_1": "Passport",
+        "dob_1_day": "7", "dob_1_month": "3", "dob_1_year": "1995",
+        "gender_1": "FEMALE", "nationality_1": "SS", "passport_number_1": "pa 123-4567",
+        "passport_expiry_1_day": "1", "passport_expiry_1_month": "1", "passport_expiry_1_year": str(date.today().year + 5),
+        "passport_country_1": "SS", "agree_terms": "1", "payment_method": "cash",
+    }
+    # A passport that expires before the trip is refused.
+    soon = dict(base, passport_expiry_1_year=str(date.today().year), passport_expiry_1_month=str(date.today().month), passport_expiry_1_day=str(date.today().day))
+    refused = client.post(book_link, data=soon)
+    assert refused.status_code == 400 and "passport expires before the trip ends" in refused.get_data(as_text=True)
+    # Not ticking the terms box is refused.
+    no_terms = dict(base)
+    no_terms.pop("agree_terms")
+    refused = client.post(book_link, data=no_terms)
+    assert refused.status_code == 400 and "accept the Terms of Use" in refused.get_data(as_text=True)
+    # A real date is needed: 31 February is refused.
+    bad_date = dict(base, dob_1_day="31", dob_1_month="2")
+    assert client.post(book_link, data=bad_date).status_code == 400
+
+    booked = client.post(book_link, data=base)
+    assert booked.status_code == 302
+    reference = booked.headers["Location"].rsplit("/", 1)[1]
+    person = find_booking(reference).travellers[0]
+    assert person["passport_number"] == "PA1234567"
+    assert person["date_of_birth"] == "1995-03-07"
+    assert person["nationality"] == "SS" and person["passport_country"] == "SS"
+
+
+def test_passport_goes_to_amadeus():
+    search = make_search()
+    offer = parse_offers(mock_amadeus.search_reply(search))[0]
+    person = {"first_name": "John", "last_name": "Deng", "date_of_birth": "1990-05-01", "gender": "MALE",
+              "nationality": "SS", "passport_number": "PA1234567", "passport_expiry": "2030-01-01", "passport_country": "SS"}
+    contact = {"email": "test@example.com", "country_code": "211", "phone": "912345678"}
+    body = amadeus.order_body(offer["raw"], [person], contact, 1, ["TEST"])
+    document = body["data"]["travelers"][0]["documents"][0]
+    assert document == {"documentType": "PASSPORT", "number": "PA1234567", "expiryDate": "2030-01-01",
+                        "issuanceCountry": "SS", "nationality": "SS", "holder": True}

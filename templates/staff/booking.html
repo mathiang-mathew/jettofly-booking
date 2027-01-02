@@ -27,7 +27,7 @@
       {% else %}
         <div class="table-scroll">
           <table class="staff-table">
-            <thead><tr><th>#</th><th>Name as on passport</th><th>Type</th><th>Date of birth</th><th>Gender</th><th>Nationality</th></tr></thead>
+            <thead><tr><th>#</th><th>Name as on passport</th><th>Type</th><th>Date of birth</th><th>Gender</th><th>Nationality</th><th>Passport</th></tr></thead>
             <tbody>
               {% for person in booking.travellers %}
                 <tr>
@@ -36,7 +36,8 @@
                   <td>{{ person.kind }}</td>
                   <td>{{ person.date_of_birth }}</td>
                   <td>{{ person.gender|title }}</td>
-                  <td>{{ person.nationality }}</td>
+                  <td>{{ person.nationality|country }}</td>
+                  <td>{% if person.passport_number %}{{ person.passport_number }}<br><small class="muted">{{ person.passport_country|country }}, expires {{ person.passport_expiry }}</small>{% else %}-{% endif %}</td>
                 </tr>
               {% endfor %}
             </tbody>

@@ -1164,3 +1164,50 @@ input, select, button { font: inherit; }
 .message-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .message-actions .outline-button { display: inline-flex; align-items: center; text-decoration: none; }
 .whatsapp-button svg { width: 18px; height: 18px; fill: currentColor; }
+
+/* ---------- Traveller details (booking form) ---------- */
+.traveller-box legend .muted { font-family: "DM Sans", system-ui, sans-serif; font-weight: 500; font-size: 14px; }
+.form-row { clear: both; display: grid; gap: 14px; margin-top: 14px; }
+.form-row.three { grid-template-columns: repeat(3, 1fr); }
+.title-row { grid-template-columns: minmax(0, calc((100% - 28px) / 3)); }
+.date-selects { display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 6px; }
+.date-selects select {
+  height: 46px;
+  padding: 0 8px;
+  border: 1px solid var(--line-dark);
+  border-radius: 10px;
+  background: #FFFFFF;
+  font-size: 15px;
+  color: var(--ink);
+  min-width: 0;
+}
+.choice-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choice-pill { position: relative; cursor: pointer; }
+.choice-pill input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.choice-pill span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  border: 1px solid var(--line-dark);
+  border-radius: 10px;
+  background: var(--page);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.choice-pill span::before { content: ""; flex: 0 0 16px; width: 16px; height: 16px; border: 1.5px solid var(--grey-light); border-radius: 50%; background: #FFFFFF; }
+.choice-pill input:checked + span { border-color: var(--navy); background: #FFFFFF; box-shadow: 0 0 0 1px var(--navy); }
+.choice-pill input:checked + span::before { border: 5px solid var(--navy); }
+.choice-pill input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+.form-subheading { margin: 22px 0 0; padding-top: 18px; border-top: 1px dashed var(--line-dark); font-family: var(--heading); font-weight: 700; font-size: 14px; color: var(--ink); }
+.field-help { margin-top: 8px; font-size: 12px; color: var(--grey-light); }
+.agree-box { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0; font-size: 13px; color: var(--grey); line-height: 1.5; cursor: pointer; }
+.agree-box input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--navy); flex: 0 0 18px; }
+.agree-box a { color: var(--navy); }
+
+@media (max-width: 720px) {
+  .form-row.three { grid-template-columns: 1fr; }
+  .title-row { grid-template-columns: 1fr; }
+}

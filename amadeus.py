@@ -191,7 +191,7 @@ def order_body(priced_offer, travellers, contact, hold_days, remarks):
         first_names = person["first_name"]
         if person.get("middle_name"):
             first_names = first_names + " " + person["middle_name"]
-        amadeus_travellers.append({
+        traveller = {
             "id": str(number),
             "dateOfBirth": person["date_of_birth"],
             "name": {"firstName": first_names.upper(), "lastName": person["last_name"].upper()},
@@ -200,7 +200,18 @@ def order_body(priced_offer, travellers, contact, hold_days, remarks):
                 "emailAddress": contact["email"],
                 "phones": [{"deviceType": "MOBILE", "countryCallingCode": contact["country_code"], "number": contact["phone"]}],
             },
-        })
+        }
+        if person.get("passport_number"):
+            # The passport goes on the booking so the airline has it before check-in.
+            traveller["documents"] = [{
+                "documentType": "PASSPORT",
+                "number": person["passport_number"],
+                "expiryDate": person["passport_expiry"],
+                "issuanceCountry": person["passport_country"],
+                "nationality": person["nationality"],
+                "holder": True,
+            }]
+        amadeus_travellers.append(traveller)
 
     body = {
         "data": {

@@ -2,6 +2,37 @@
 {% from "_flight.html" import flight_card %}
 {% block title %}Your booking{% endblock %}
 
+{% macro date_selects(name, label_id, first_year, last_year) %}
+  <div class="date-selects" role="group" aria-labelledby="{{ label_id }}">
+    <select name="{{ name }}_day" aria-label="Day" required>
+      <option value="">Day</option>
+      {% for day in range(1, 32) %}<option value="{{ day }}" {% if form.get(name ~ '_day') == day|string %}selected{% endif %}>{{ day }}</option>{% endfor %}
+    </select>
+    <select name="{{ name }}_month" aria-label="Month" required>
+      <option value="">Month</option>
+      {% for month in months %}<option value="{{ loop.index }}" {% if form.get(name ~ '_month') == loop.index|string %}selected{% endif %}>{{ month[:3] }}</option>{% endfor %}
+    </select>
+    <select name="{{ name }}_year" aria-label="Year" required>
+      <option value="">Year</option>
+      {% if first_year < this_year %}
+        {% for year in range(last_year, first_year - 1, -1) %}<option {% if form.get(name ~ '_year') == year|string %}selected{% endif %}>{{ year }}</option>{% endfor %}
+      {% else %}
+        {% for year in range(first_year, last_year + 1) %}<option {% if form.get(name ~ '_year') == year|string %}selected{% endif %}>{{ year }}</option>{% endfor %}
+      {% endif %}
+    </select>
+  </div>
+{% endmacro %}
+
+{% macro country_select(name, chosen) %}
+  <select name="{{ name }}" required>
+    <option value="">Select country</option>
+    {% for code, country in countries %}
+      <option value="{{ code }}" {% if chosen == code %}selected{% endif %}>{{ country }}</option>
+      {% if loop.index == common_count %}<option disabled>──────────</option>{% endif %}
+    {% endfor %}
+  </select>
+{% endmacro %}
+
 {% block content %}
 <div class="wrap page-space">
   <p><a class="back-link" href="{{ url_for('flights', **values) }}">{{ icon('arrow_back') }}Back to flights</a></p>
@@ -55,41 +86,61 @@
 
         {% for slot in slots %}
           {% set n = slot.number|string %}
-          <fieldset class="form-box">
-            <legend>Traveller {{ n }} · {{ slot.kind }}</legend>
-            <div class="form-grid">
+          <fieldset class="form-box traveller-box">
+            <legend>{% if loop.first %}Lead traveller{% else %}Traveller {{ n }}{% endif %} <span class="muted">· {{ slot.kind }}</span></legend>
+
+            <div class="form-row title-row">
               <label class="form-field">Title
                 <select name="title_{{ n }}" required>
                   <option value="">Select</option>
                   {% for title in titles %}<option {% if form.get('title_' ~ n) == title %}selected{% endif %}>{{ title }}</option>{% endfor %}
                 </select>
               </label>
+            </div>
+
+            <div class="form-row three">
+              <label class="form-field">Surname
+                <input name="last_name_{{ n }}" value="{{ form.get('last_name_' ~ n, '') }}" placeholder="As on passport" autocomplete="off" required>
+              </label>
               <label class="form-field">First name
-                <input name="first_name_{{ n }}" value="{{ form.get('first_name_' ~ n, '') }}" autocomplete="off" required>
+                <input name="first_name_{{ n }}" value="{{ form.get('first_name_' ~ n, '') }}" placeholder="As on passport" autocomplete="off" required>
               </label>
               <label class="form-field"><span>Middle name <small>(optional)</small></span>
-                <input name="middle_name_{{ n }}" value="{{ form.get('middle_name_' ~ n, '') }}" autocomplete="off">
-              </label>
-              <label class="form-field">Surname
-                <input name="last_name_{{ n }}" value="{{ form.get('last_name_' ~ n, '') }}" autocomplete="off" required>
-              </label>
-              <label class="form-field">Date of birth
-                <input type="date" name="dob_{{ n }}" value="{{ form.get('dob_' ~ n, '') }}" required>
-              </label>
-              <label class="form-field">Gender
-                <select name="gender_{{ n }}" required>
-                  <option value="">Select</option>
-                  <option value="MALE" {% if form.get('gender_' ~ n) == 'MALE' %}selected{% endif %}>Male</option>
-                  <option value="FEMALE" {% if form.get('gender_' ~ n) == 'FEMALE' %}selected{% endif %}>Female</option>
-                </select>
-              </label>
-              <label class="form-field">Nationality
-                <select name="nationality_{{ n }}" required>
-                  <option value="">Select</option>
-                  {% for country in nationalities %}<option {% if form.get('nationality_' ~ n) == country %}selected{% endif %}>{{ country }}</option>{% endfor %}
-                </select>
+                <input name="middle_name_{{ n }}" value="{{ form.get('middle_name_' ~ n, '') }}" placeholder="As on passport" autocomplete="off">
               </label>
             </div>
+
+            <div class="form-row three">
+              <div class="form-field">
+                <span id="dob-label-{{ n }}">Date of birth</span>
+                {{ date_selects('dob_' ~ n, 'dob-label-' ~ n, this_year - 100, this_year) }}
+              </div>
+              <div class="form-field">
+                <span id="gender-label-{{ n }}">Gender</span>
+                <div class="choice-pills" role="radiogroup" aria-labelledby="gender-label-{{ n }}">
+                  <label class="choice-pill"><input type="radio" name="gender_{{ n }}" value="MALE" {% if form.get('gender_' ~ n) == 'MALE' %}checked{% endif %} required><span>Male</span></label>
+                  <label class="choice-pill"><input type="radio" name="gender_{{ n }}" value="FEMALE" {% if form.get('gender_' ~ n) == 'FEMALE' %}checked{% endif %}><span>Female</span></label>
+                </div>
+              </div>
+              <label class="form-field">Nationality
+                {{ country_select('nationality_' ~ n, form.get('nationality_' ~ n, 'SS')) }}
+              </label>
+            </div>
+
+            <p class="form-subheading">Passport information</p>
+            <div class="form-row three">
+              <label class="form-field">Passport number
+                <input name="passport_number_{{ n }}" value="{{ form.get('passport_number_' ~ n, '') }}" placeholder="A12345678" autocomplete="off" autocapitalize="characters" maxlength="20" required>
+              </label>
+              <div class="form-field">
+                <span id="expiry-label-{{ n }}">Passport expiry date</span>
+                {{ date_selects('passport_expiry_' ~ n, 'expiry-label-' ~ n, this_year, this_year + 15) }}
+              </div>
+              <label class="form-field">Issuing country
+                {{ country_select('passport_country_' ~ n, form.get('passport_country_' ~ n, '')) }}
+              </label>
+            </div>
+            <p class="field-help">Most countries need the passport to be valid for at least 6 months after you travel.</p>
           </fieldset>
         {% endfor %}
       </section>
@@ -141,10 +192,14 @@
         <div><dt>Jettofly service fee</dt><dd>{{ fee_text }}</dd></div>
         <div class="summary-total"><dt>Total</dt><dd>{{ offer.price_text }}</dd></div>
       </dl>
+      <label class="agree-box">
+        <input type="checkbox" name="agree_terms" value="1" {% if form.get('agree_terms') %}checked{% endif %} required>
+        <span>I have read and accept the <a href="{{ url_for('terms') }}" target="_blank">Terms of Use</a> and <a href="{{ url_for('privacy') }}" target="_blank">Privacy Policy</a>.</span>
+      </label>
       {% if turnstile_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_key }}"></div>{% endif %}
       <button type="submit" class="button hold-button">Book now</button>
       <p class="muted">No payment now. We send you the payment details and a deadline. Prices include our service fee and may change until ticketed.</p>
-      <p class="muted small-print">By continuing you agree to our <a href="{{ url_for('terms') }}">Terms of Use</a> and <a href="{{ url_for('privacy') }}">Privacy Policy</a>.</p>
+
     </aside>
   </form>
 </div>

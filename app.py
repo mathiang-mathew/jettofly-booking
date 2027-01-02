@@ -40,6 +40,7 @@ from blog_posts import POSTS, TOPICS, contents, find_post, related_posts  # noqa
 from mailer import send_email  # noqa: E402
 from models import Booking, StaffUser, add_missing_columns, db, expire_overdue, juba_now, log, remove_old_personal_data  # noqa: E402
 import payments  # noqa: E402
+from countries import COMMON, COUNTRY_CHOICES, country_code, country_name  # noqa: E402
 from markup import add_markup  # noqa: E402
 from offers import format_price, parse_offers, parse_order, parse_priced_offer  # noqa: E402
 from pages import CONTACT_FIELDS, EMAIL, HOME, OFFICE_HOURS, PAGES  # noqa: E402
@@ -94,7 +95,9 @@ CABINS = {
     "First": "First",
 }
 TITLES = ["Mr", "Mrs", "Ms", "Miss", "Dr"]
-NATIONALITIES = ["South Sudan", "Kenya", "Uganda", "Ethiopia", "Sudan", "Other"]
+MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+          "August", "September", "October", "November", "December"]
+PASSPORT_PATTERN = re.compile(r"^[A-Z0-9]{5,20}$")
 COUNTRY_CODES = [("211", "+211 South Sudan"), ("254", "+254 Kenya"), ("256", "+256 Uganda"), ("251", "+251 Ethiopia"), ("250", "+250 Rwanda")]
 EXTRAS = {
     "visa_support": "Visa support",
@@ -161,6 +164,7 @@ def icon(name, extra_class=""):
 
 app.jinja_env.globals["icon"] = icon
 app.jinja_env.globals["bank_details"] = payments.bank_details
+app.jinja_env.filters["country"] = country_name
 app.jinja_env.globals["correspondent_details"] = payments.correspondent_details
 
 
@@ -412,11 +416,26 @@ def age_on(birthday, day):
     return day.year - birthday.year - ((day.month, day.day) < (birthday.month, birthday.day))
 
 
+def date_from_parts(form, name):
+    """
+    A date sent as three dropdowns (name_day, name_month, name_year), or as
+    one yyyy-mm-dd value. Returns "yyyy-mm-dd", or "" if it is not a real date.
+    """
+    if form.get(name):
+        return form.get(name) if read_date(form.get(name)) else ""
+    try:
+        day = date(int(form.get(name + "_year", "")), int(form.get(name + "_month", "")), int(form.get(name + "_day", "")))
+    except ValueError:
+        return ""
+    return day.isoformat()
+
+
 def read_booking_form(form, search):
     """Return (travellers, contact, extras, errors)."""
     errors = []
     travellers = []
     depart = read_date(search["depart"])
+    last_day = read_date(search["return_date"]) if search.get("return_date") else depart
 
     for slot in traveller_slots(search):
         n = str(slot["number"])
@@ -427,9 +446,12 @@ def read_booking_form(form, search):
             "first_name": form.get("first_name_" + n, "").strip(),
             "middle_name": form.get("middle_name_" + n, "").strip(),
             "last_name": form.get("last_name_" + n, "").strip(),
-            "date_of_birth": form.get("dob_" + n, ""),
+            "date_of_birth": date_from_parts(form, "dob_" + n),
             "gender": form.get("gender_" + n, ""),
-            "nationality": form.get("nationality_" + n, ""),
+            "nationality": country_code(form.get("nationality_" + n)),
+            "passport_number": re.sub(r"[\s-]", "", form.get("passport_number_" + n, "")).upper(),
+            "passport_expiry": date_from_parts(form, "passport_expiry_" + n),
+            "passport_country": country_code(form.get("passport_country_" + n)),
         }
         if person["title"] not in TITLES:
             errors.append(label + ": choose a title.")
@@ -441,8 +463,17 @@ def read_booking_form(form, search):
             errors.append(label + ": enter the surname as on the passport (letters only).")
         if person["gender"] not in ("MALE", "FEMALE"):
             errors.append(label + ": choose a gender.")
-        if person["nationality"] not in NATIONALITIES:
+        if not person["nationality"]:
             errors.append(label + ": choose a nationality.")
+        if not PASSPORT_PATTERN.match(person["passport_number"]):
+            errors.append(label + ": enter the passport number (letters and numbers only).")
+        expiry = read_date(person["passport_expiry"])
+        if not expiry:
+            errors.append(label + ": enter the passport expiry date.")
+        elif expiry <= last_day:
+            errors.append(label + ": the passport expires before the trip ends. A valid passport is needed to travel.")
+        if not person["passport_country"]:
+            errors.append(label + ": choose the country that issued the passport.")
 
         birthday = read_date(person["date_of_birth"])
         if not birthday or birthday > date.today():
@@ -468,6 +499,9 @@ def read_booking_form(form, search):
         errors.append("Choose a country code.")
     if not 7 <= len(contact["phone"]) <= 12:
         errors.append("Enter a valid phone number.")
+
+    if not form.get("agree_terms"):
+        errors.append("Please accept the Terms of Use and Privacy Policy to book.")
 
     extras = [key for key in EXTRAS if form.get("extra_" + key)]
     return travellers, contact, extras, errors
@@ -621,7 +655,10 @@ def book(search_id, offer_id):
             errors=errors or [],
             form=form or {},
             titles=TITLES,
-            nationalities=NATIONALITIES,
+            countries=COUNTRY_CHOICES,
+            common_count=len(COMMON),
+            months=MONTHS,
+            this_year=date.today().year,
             country_codes=COUNTRY_CODES,
             extras=EXTRAS,
             fee_text=format_price(priced["fee"], priced["currency"]),
