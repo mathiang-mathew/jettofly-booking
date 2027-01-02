@@ -1211,3 +1211,70 @@ input, select, button { font: inherit; }
   .form-row.three { grid-template-columns: 1fr; }
   .title-row { grid-template-columns: 1fr; }
 }
+
+/* ---------- Country picker with flags ---------- */
+.country-picker { position: relative; }
+.picker-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 46px;
+  padding: 0 36px 0 12px;
+  border: 1px solid var(--line-dark);
+  border-radius: 10px;
+  background: #FFFFFF;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+}
+.picker-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-button::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--grey);
+  border-bottom: 1.5px solid var(--grey);
+  transform: translateY(-70%) rotate(45deg);
+}
+.picker-button[aria-expanded="true"] { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+.picker-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.picker-button img, .picker-list img { width: 24px; height: 18px; flex: 0 0 24px; border-radius: 3px; object-fit: cover; box-shadow: 0 0 0 1px rgba(9, 29, 68, 0.12); }
+.picker-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 250px;
+  padding: 8px;
+  background: #FFFFFF;
+  border: 1px solid var(--line-dark);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(9, 29, 68, 0.16);
+}
+.picker-search {
+  width: 100%;
+  height: 40px;
+  margin-bottom: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--line-dark);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 15px;
+}
+.picker-list { list-style: none; margin: 0; padding: 0; max-height: 264px; overflow-y: auto; outline: none; }
+.picker-list [role="option"] { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.picker-list [role="option"]:hover, .picker-list .is-active { background: var(--page); }
+.picker-list [aria-selected="true"] { font-weight: 600; }
+.picker-divider { height: 1px; margin: 6px 4px; background: var(--line); }
+.picker-empty { padding: 10px; font-size: 14px; color: var(--grey-light); }
+.picker-list [hidden], .picker-panel[hidden] { display: none; }
+.picker-button img[hidden] { display: none; }

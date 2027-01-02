@@ -98,7 +98,14 @@ TITLES = ["Mr", "Mrs", "Ms", "Miss", "Dr"]
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
 PASSPORT_PATTERN = re.compile(r"^[A-Z0-9]{5,20}$")
-COUNTRY_CODES = [("211", "+211 South Sudan"), ("254", "+254 Kenya"), ("256", "+256 Uganda"), ("251", "+251 Ethiopia"), ("250", "+250 Rwanda")]
+# Phone country codes: (code, label, flag file)
+COUNTRY_CODES = [
+    ("211", "+211 South Sudan", "ss"),
+    ("254", "+254 Kenya", "ke"),
+    ("256", "+256 Uganda", "ug"),
+    ("251", "+251 Ethiopia", "et"),
+    ("250", "+250 Rwanda", "rw"),
+]
 EXTRAS = {
     "visa_support": "Visa support",
     "whatsapp_ticket": "Ticket by WhatsApp",
@@ -495,7 +502,7 @@ def read_booking_form(form, search):
     }
     if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", contact["email"]):
         errors.append("Enter a valid email address.")
-    if contact["country_code"] not in [code for code, label in COUNTRY_CODES]:
+    if contact["country_code"] not in [code for code, label, flag in COUNTRY_CODES]:
         errors.append("Choose a country code.")
     if not 7 <= len(contact["phone"]) <= 12:
         errors.append("Enter a valid phone number.")

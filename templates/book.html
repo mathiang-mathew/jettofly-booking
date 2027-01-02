@@ -23,11 +23,11 @@
   </div>
 {% endmacro %}
 
-{% macro country_select(name, chosen) %}
-  <select name="{{ name }}" required>
+{% macro country_select(name, chosen, label) %}
+  <select name="{{ name }}" aria-label="{{ label }}" data-flags="{{ url_for('static', filename='flags/') }}" required>
     <option value="">Select country</option>
     {% for code, country in countries %}
-      <option value="{{ code }}" {% if chosen == code %}selected{% endif %}>{{ country }}</option>
+      <option value="{{ code }}" data-flag="{{ code|lower }}" {% if chosen == code %}selected{% endif %}>{{ country }}</option>
       {% if loop.index == common_count %}<option disabled>──────────</option>{% endif %}
     {% endfor %}
   </select>
@@ -71,13 +71,14 @@
             <label class="form-field">Email address
               <input type="email" name="email" value="{{ form.get('email', '') }}" autocomplete="email" required>
             </label>
-            <label class="form-field">Country code
-              <select name="country_code">
-                {% for code, label in country_codes %}
-                  <option value="{{ code }}" {% if form.get('country_code', '211') == code %}selected{% endif %}>{{ label }}</option>
+            <div class="form-field">
+              <span aria-hidden="true">Country code</span>
+              <select name="country_code" aria-label="Phone country code" data-flags="{{ url_for('static', filename='flags/') }}">
+                {% for code, label, flag in country_codes %}
+                  <option value="{{ code }}" data-flag="{{ flag }}" {% if form.get('country_code', '211') == code %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
               </select>
-            </label>
+            </div>
             <label class="form-field">Phone number (WhatsApp)
               <input type="tel" name="phone" value="{{ form.get('phone', '') }}" autocomplete="tel-national" inputmode="tel" required>
             </label>
@@ -122,9 +123,10 @@
                   <label class="choice-pill"><input type="radio" name="gender_{{ n }}" value="FEMALE" {% if form.get('gender_' ~ n) == 'FEMALE' %}checked{% endif %}><span>Female</span></label>
                 </div>
               </div>
-              <label class="form-field">Nationality
-                {{ country_select('nationality_' ~ n, form.get('nationality_' ~ n, 'SS')) }}
-              </label>
+              <div class="form-field">
+                <span aria-hidden="true">Nationality</span>
+                {{ country_select('nationality_' ~ n, form.get('nationality_' ~ n, 'SS'), 'Nationality') }}
+              </div>
             </div>
 
             <p class="form-subheading">Passport information</p>
@@ -136,9 +138,10 @@
                 <span id="expiry-label-{{ n }}">Passport expiry date</span>
                 {{ date_selects('passport_expiry_' ~ n, 'expiry-label-' ~ n, this_year, this_year + 15) }}
               </div>
-              <label class="form-field">Issuing country
-                {{ country_select('passport_country_' ~ n, form.get('passport_country_' ~ n, '')) }}
-              </label>
+              <div class="form-field">
+                <span aria-hidden="true">Issuing country</span>
+                {{ country_select('passport_country_' ~ n, form.get('passport_country_' ~ n, ''), 'Passport issuing country') }}
+              </div>
             </div>
             <p class="field-help">Most countries need the passport to be valid for at least 6 months after you travel.</p>
           </fieldset>
@@ -203,4 +206,8 @@
     </aside>
   </form>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/country-picker.js') }}"></script>
 {% endblock %}

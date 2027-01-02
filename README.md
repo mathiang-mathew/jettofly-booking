@@ -38,6 +38,9 @@ last ticketing date.
 | `amadeus.py` | Talks to Amadeus: sign-in, search, price, hold |
 | `payments.py` | Cash or bank transfer: when each is offered, and the bank details |
 | `markup.py` | Jettofly's markup rules: ticket types, the 10% limit and the $10 minimum |
+| `countries.py` | Every country and its two-letter code, for nationality and passports |
+| `static/js/country-picker.js` | The country dropdown with flags and a search box |
+| `static/flags/` | Flag pictures from [flag-icons](https://github.com/lipis/flag-icons) (MIT licence, see the LICENSE file there) |
 | `offers.py` | Turns Amadeus replies into simple offers for the pages |
 | `mock_amadeus.py` | Pretend Amadeus replies, for testing without keys |
 | `airports.py` | Airport and airline names |
