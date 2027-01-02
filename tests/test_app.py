@@ -727,3 +727,19 @@ def test_passport_goes_to_amadeus():
     document = body["data"]["travelers"][0]["documents"][0]
     assert document == {"documentType": "PASSPORT", "number": "PA1234567", "expiryDate": "2030-01-01",
                         "issuanceCountry": "SS", "nationality": "SS", "holder": True}
+
+
+
+def test_airline_logo_when_the_file_exists():
+    from app import airline_logo
+    folder = os.path.join(app.static_folder, "airlines")
+    path = os.path.join(folder, "ZZ.png")
+    with app.test_request_context():
+        assert airline_logo("ZZ") is None
+        assert airline_logo("../app") is None
+        with open(path, "wb") as file:
+            file.write(b"test")
+        try:
+            assert airline_logo("ZZ").endswith("/static/airlines/ZZ.png")
+        finally:
+            os.remove(path)

@@ -11,7 +11,12 @@
 
   <div class="card-top">
     <div class="airline">
-      <span class="airline-badge" aria-hidden="true">{{ offer.airline_code }}</span>
+      {% set logo = airline_logo(offer.airline_code) %}
+      {% if logo %}
+        <span class="airline-logo"><img src="{{ logo }}" alt="" width="40" height="40"></span>
+      {% else %}
+        <span class="airline-badge" aria-hidden="true">{{ offer.airline_code }}</span>
+      {% endif %}
       <p>{{ offer.airline }}</p>
     </div>
     <div class="card-price">

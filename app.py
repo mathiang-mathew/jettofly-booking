@@ -170,6 +170,24 @@ def icon(name, extra_class=""):
 
 
 app.jinja_env.globals["icon"] = icon
+
+
+def airline_logo(code):
+    """
+    The address of an airline's logo, or None if there is no logo file.
+    Put official logos in static/airlines, named by the airline's code:
+    KQ.png or KQ.svg for Kenya Airways.
+    """
+    if not re.fullmatch(r"[A-Z0-9]{2}", code or ""):
+        return None
+    for ending in ("svg", "png", "webp", "jpg"):
+        name = code + "." + ending
+        if os.path.isfile(os.path.join(app.static_folder, "airlines", name)):
+            return url_for("static", filename="airlines/" + name)
+    return None
+
+
+app.jinja_env.globals["airline_logo"] = airline_logo
 app.jinja_env.globals["bank_details"] = payments.bank_details
 app.jinja_env.filters["country"] = country_name
 app.jinja_env.globals["correspondent_details"] = payments.correspondent_details

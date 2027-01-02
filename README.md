@@ -136,6 +136,27 @@ less than $10, as in the guide's Calculator sheet. Flights sold "with the
 team" still show in the results, with a **Book with our team** button that
 opens WhatsApp with the flight details typed in.
 
+## Airline logos
+
+Flight cards show an airline's logo when its file is in `static/airlines/`,
+named by the airline's two-letter code. Airlines without a file show their
+code in a circle instead.
+
+| Airline | File name |
+| --- | --- |
+| Kenya Airways | `KQ.png` or `KQ.svg` |
+| Ethiopian Airlines | `ET.png` |
+| Uganda Airlines | `UR.png` |
+| flydubai | `FZ.png` |
+| EgyptAir | `MS.png` |
+| Turkish Airlines | `TK.png` |
+| RwandAir | `WB.png` |
+| Badr Airlines | `J4.png` |
+
+Use each airline's official logo, unchanged, from the airline itself: its
+media or press page, its brand guidelines, or its sales office. Square
+logos at least 96 by 96 pixels look best. Restart the app after adding files.
+
 ## Paying for a booking
 
 There is no card payment yet. At **Book now** the customer chooses:
