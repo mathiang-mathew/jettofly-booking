@@ -155,7 +155,7 @@ code in a circle instead.
 
 Use each airline's official logo, unchanged, from the airline itself: its
 media or press page, its brand guidelines, or its sales office. Square
-logos at least 96 by 96 pixels look best. Restart the app after adding files.
+logos at least 96 by 96 pixels look best. New files show up straight away, with no restart.
 
 ## Paying for a booking
 
