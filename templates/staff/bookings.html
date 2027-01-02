@@ -22,7 +22,7 @@
     <div class="table-scroll">
       <table class="staff-table">
         <thead>
-          <tr><th>Reference</th><th>Lead traveller</th><th>Trip</th><th>Travel date</th><th>Total</th><th>Pay by</th><th>Status</th></tr>
+          <tr><th>Reference</th><th>Lead traveller</th><th>Trip</th><th>Travel date</th><th>Total</th><th>Payment</th><th>Pay by</th><th>Status</th></tr>
         </thead>
         <tbody>
           {% for row in rows %}
@@ -32,6 +32,7 @@
               <td>{{ row.route }}</td>
               <td>{{ row.travel_date.strftime('%d %b %Y') }}</td>
               <td>{{ row.price_text }}</td>
+              <td>{{ row.payment_name }}</td>
               <td>{% if row.status == 'held' %}<span class="{% if row.hours_left() < 6 %}soon{% endif %}">{{ row.deadline_text }}</span>{% else %}-{% endif %}</td>
               <td><span class="status-pill status-{{ row.status }}">{{ row.status_name }}</span></td>
             </tr>

@@ -31,7 +31,7 @@
 
       <section class="checkout-step">
         <h2><span class="step-number">2</span>Traveller details</h2>
-        <p class="step-note">Enter names exactly as they appear on each passport. Bring the passports when you pay.</p>
+        <p class="step-note">Enter names exactly as they appear on each passport.</p>
 
         <fieldset class="form-box">
           <legend>Contact details</legend>
@@ -105,10 +105,28 @@
       </section>
 
       <section class="checkout-step">
-        <h2><span class="step-number">4</span>How payment works</h2>
-        <div class="notice pay-notice">
-          {{ icon('payments') }}
-          <p><strong>No payment online today.</strong> When you hold your seat, we reserve it with the airline and give you a booking reference and a payment deadline. Pay at our Juba office before the deadline and our team issues your ticket.</p>
+        <h2><span class="step-number">4</span>How you will pay</h2>
+        <p class="step-note">No payment online. We hold your seat with the airline until your payment deadline, and our team issues your ticket once payment is received.</p>
+        {% set chosen = form.get('payment_method', '') %}
+        <div class="pay-options" role="radiogroup" aria-label="Payment method">
+          <label class="pay-option">
+            <input type="radio" name="payment_method" value="cash" {% if chosen == 'cash' or not bank_ok %}checked{% endif %} required>
+            <span>
+              <strong>Cash</strong>
+              <small>Pay at our Juba office, or our team can arrange to collect it. We contact you on WhatsApp to agree which.</small>
+            </span>
+          </label>
+          <label class="pay-option{% if not bank_ok %} is-disabled{% endif %}">
+            <input type="radio" name="payment_method" value="bank" {% if chosen == 'bank' and bank_ok %}checked{% endif %} {% if not bank_ok %}disabled{% endif %}>
+            <span>
+              <strong>Bank transfer (USD)</strong>
+              {% if bank_ok %}
+                <small>Pay into Jettofly's USD bank account. Transfer fees are paid by the sender. Your ticket is issued once the money reaches our account.</small>
+              {% else %}
+                <small>{{ bank_reason }}</small>
+              {% endif %}
+            </span>
+          </label>
         </div>
       </section>
     </div>
@@ -124,8 +142,8 @@
         <div class="summary-total"><dt>Total</dt><dd>{{ offer.price_text }}</dd></div>
       </dl>
       {% if turnstile_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_key }}"></div>{% endif %}
-      <button type="submit" class="button hold-button">Hold my seat</button>
-      <p class="muted">No payment now. Pay at our Juba office before the deadline we give you.</p>
+      <button type="submit" class="button hold-button">Book now</button>
+      <p class="muted">No payment now. We send you the payment details and a deadline.</p>
       <p class="muted small-print">By continuing you agree to our <a href="{{ url_for('terms') }}">Terms of Use</a> and <a href="{{ url_for('privacy') }}">Privacy Policy</a>.</p>
     </aside>
   </form>

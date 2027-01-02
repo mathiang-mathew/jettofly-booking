@@ -37,7 +37,8 @@ import mock_amadeus  # noqa: E402
 from airports import AIRPORTS, airport_label, city_name, find_airport  # noqa: E402
 from blog_posts import POSTS, TOPICS, contents, find_post, related_posts  # noqa: E402
 from mailer import send_email  # noqa: E402
-from models import Booking, StaffUser, db, expire_overdue, juba_now, log, remove_old_personal_data  # noqa: E402
+from models import Booking, StaffUser, add_missing_columns, db, expire_overdue, juba_now, log, remove_old_personal_data  # noqa: E402
+import payments  # noqa: E402
 from offers import format_price, parse_offers, parse_order, parse_priced_offer  # noqa: E402
 from pages import CONTACT_FIELDS, EMAIL, HOME, OFFICE_HOURS, PAGES  # noqa: E402
 from security import (  # noqa: E402
@@ -77,6 +78,7 @@ app.config["SQLALCHEMY_DATABASE_URI"] = database_address()
 db.init_app(app)
 with app.app_context():
     db.create_all()
+    add_missing_columns()
 
 app.config["RATELIMIT_ENABLED"] = os.environ.get("RATE_LIMITS", "1") != "0"
 limiter.init_app(app)
@@ -125,11 +127,6 @@ def service_fee():
     return number_setting("SERVICE_FEE_USD", 0)
 
 
-def hold_days():
-    """How many days Amadeus holds an unpaid seat before cancelling it."""
-    return max(1, int(number_setting("HOLD_DAYS", 1)))
-
-
 @app.context_processor
 def shared_values():
     """Values every page template can use."""
@@ -138,6 +135,7 @@ def shared_values():
         "amadeus_env": amadeus.environment(),
         "main_site": os.environ.get("MAIN_SITE_URL", "https://jettoflytravels.com"),
         "whatsapp_number": WHATSAPP_NUMBER,
+        "whatsapp_display": "+211 929 467 747",
         "email": EMAIL,
         "office_hours": OFFICE_HOURS,
         "year": date.today().year,
@@ -165,6 +163,7 @@ def icon(name, extra_class=""):
 
 
 app.jinja_env.globals["icon"] = icon
+app.jinja_env.globals["bank_details"] = payments.bank_details
 
 
 # ---------- Memory ----------
@@ -480,13 +479,13 @@ def new_reference():
             return reference
 
 
-def payment_deadline(order, offer):
+def payment_deadline(order, offer, method):
     """
     The time the customer must pay by: the earliest of our hold time, the
     automatic cancellation Amadeus reports, and noon on the airline's last
     ticketing day (so staff still have time to issue the ticket).
     """
-    deadlines = [juba_now() + timedelta(days=hold_days())]
+    deadlines = [juba_now() + timedelta(days=payments.hold_days(method))]
     text = order.get("cancel_at") or ""
     try:
         if "T" in text:
@@ -500,17 +499,19 @@ def payment_deadline(order, offer):
     return min(deadlines)
 
 
-def hold_seat(priced, travellers, contact, extras, reference):
+def hold_seat(priced, travellers, contact, extras, reference, method):
     """Create the booking in Amadeus (or the mock). Returns (order, problem)."""
-    remarks = ["JETTOFLY WEB BOOKING " + reference]
+    # Remarks staff see on the booking in Selling Platform Connect.
+    remarks = ["JETTOFLY WEB BOOKING " + reference, "PAYMENT " + payments.METHODS[method].upper()]
     if extras:
         remarks.append("EXTRAS " + ", ".join(EXTRAS[key].upper() for key in extras))
+    days = payments.hold_days(method)
 
     if data_source() == "mock":
-        body = amadeus.order_body(priced["raw"], travellers, contact, hold_days(), remarks)
+        body = amadeus.order_body(priced["raw"], travellers, contact, days, remarks)
         return parse_order(mock_amadeus.order_reply(body)), None
     try:
-        reply = amadeus.create_order(priced["raw"], travellers, contact, hold_days(), remarks)
+        reply = amadeus.create_order(priced["raw"], travellers, contact, days, remarks)
     except amadeus.AmadeusError as error:
         app.logger.warning("Amadeus booking failed: %s", error)
         return None, "We could not hold this seat: " + str(error)
@@ -575,6 +576,7 @@ def book(search_id, offer_id):
     search = saved["search"]
 
     def show_form(priced, note=None, errors=None, form=None, status=200):
+        bank_ok, bank_reason = payments.bank_transfer_check(read_date(search["depart"]), priced)
         return render_template(
             "book.html",
             offer=priced,
@@ -592,6 +594,9 @@ def book(search_id, offer_id):
             fee_text=format_price(priced["fee"], priced["currency"]),
             fare_text=format_price(priced["base"], priced["currency"]),
             taxes_text=format_price(priced["taxes"], priced["currency"]),
+            bank_ok=bank_ok,
+            bank_reason=bank_reason,
+            bank_min_days=int(payments.number("BANK_TRANSFER_MIN_DAYS", 7)),
         ), status
 
     if request.method == "GET":
@@ -609,13 +614,20 @@ def book(search_id, offer_id):
         return expired_page()
 
     travellers, contact, extras, errors = read_booking_form(request.form, search)
+    method = request.form.get("payment_method", "")
+    if method not in payments.METHODS:
+        errors.append("Choose how you will pay: cash or bank transfer.")
+    elif method == "bank":
+        bank_ok, bank_reason = payments.bank_transfer_check(read_date(search["depart"]), priced)
+        if not bank_ok:
+            errors.append(bank_reason + " Please choose cash.")
     if not turnstile_passed(request.form):
         errors.append("Please complete the check that you are not a robot.")
     if errors:
         return show_form(priced, errors=errors, form=request.form, status=400)
 
     reference = new_reference()
-    order, problem = hold_seat(priced, travellers, contact, extras, reference)
+    order, problem = hold_seat(priced, travellers, contact, extras, reference, method)
     if problem:
         return show_form(priced, errors=[problem], form=request.form, status=502)
 
@@ -626,7 +638,7 @@ def book(search_id, offer_id):
         airline_reference=order["airline_reference"],
         order_id=order["order_id"],
         status="held",
-        deadline=payment_deadline(order, priced),
+        deadline=payment_deadline(order, priced, method),
         travel_date=read_date(search["depart"]),
         route=search_summary(search)["route"],
         total=priced["price"],
@@ -637,12 +649,13 @@ def book(search_id, offer_id):
         extras_json=json.dumps([EXTRAS[key] for key in extras]),
         contact_email=contact["email"],
         contact_phone="+" + contact["country_code"] + " " + contact["phone"],
+        payment_method=method,
     )
     db.session.add(new_booking)
-    log("Seat held", "Booked online, " + priced["price_text"], booking=new_booking)
+    log("Booked online", priced["price_text"] + ", pays by " + payments.METHODS[method].lower(), booking=new_booking)
     db.session.commit()
 
-    send_email(new_booking.contact_email, "Your seat is held: booking " + reference, "held", booking=new_booking)
+    send_email(new_booking.contact_email, "Booking " + reference + " received: how to pay", "held", booking=new_booking)
     alert_to = os.environ.get("STAFF_ALERT_EMAIL", "").strip()
     if alert_to:
         send_email(alert_to, "New booking " + reference + ": " + new_booking.route, "staff_alert", booking=new_booking)

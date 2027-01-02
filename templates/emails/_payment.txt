@@ -1,0 +1,17 @@
+{% if booking.payment_method == "bank" %}HOW TO PAY: BANK TRANSFER (USD)
+Send {{ booking.price_text }} to our account below. Use {{ booking.reference }} as the payment reference.
+Transfer fees are paid by the sender, so please make sure we receive the full amount.
+
+{% for label, value in bank_details() %}{{ label }}: {{ value }}
+{% endfor %}Payment reference: {{ booking.reference }}
+
+When you have paid, send your transfer receipt on WhatsApp to {{ whatsapp_display }} or reply to this email.
+We issue your ticket once the money reaches our account.
+
+Jettofly will never change its bank details by message or email. If you receive different details, call us on +211 922 199 004 before you pay.
+{% else %}HOW TO PAY: CASH
+Our team will contact you on WhatsApp or by phone to agree whether you pay at our office or we collect the cash.
+Pay {{ booking.price_text }} before the deadline and keep your receipt. We issue your ticket once payment is received.
+
+Jettofly office: D&L Building, UNMISS Road next to Aviation Plaza, Juba International Airport
+{% endif %}

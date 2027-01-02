@@ -82,6 +82,7 @@ Set these. Never paste the real values into a chat or into the code.
 | `SITE_URL` | `https://booking.jettoflytravels.com` |
 | `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | from the email provider |
 | `STAFF_ALERT_EMAIL` | the Jettofly inbox that should hear about new bookings |
+| `BANK_ACCOUNT_NAME`, `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_ROUTING_NUMBER`, `BANK_SWIFT`, `BANK_ADDRESS` | Jettofly's USD account, exactly as customers should see it. Check it twice: customers send money to it |
 | `SECURE_COOKIES` | `1` |
 | `BEHIND_PROXY` | `1` |
 | `AMADEUS_SAVE_REPLIES` | `0` |

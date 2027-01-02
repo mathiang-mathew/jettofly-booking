@@ -143,16 +143,16 @@ def csrf_from(page):
     return re.search(r'name="csrf" value="([^"]+)"', page.get_data(as_text=True)).group(1)
 
 
-def hold_booking(client, last_name="Deng", email="test@example.com", destination="Nairobi (NBO)"):
-    """Search, open the first flight and hold it. Returns the reference."""
-    depart = (date.today() + timedelta(days=20)).isoformat()
+def hold_booking(client, last_name="Deng", email="test@example.com", destination="Nairobi (NBO)", pay="cash", days_away=20):
+    """Search, open the first flight and book it. Returns the reference."""
+    depart = (date.today() + timedelta(days=days_away)).isoformat()
     results = client.get("/flights", query_string={"trip": "one_way", "from": "Juba (JUB)", "to": destination, "depart": depart})
     book_link = re.search(r'href="(/book/[^"]+)"', results.get_data(as_text=True)).group(1)
     token = csrf_from(client.get(book_link))
     held = client.post(book_link, data={
         "csrf": token, "email": email, "country_code": "211", "phone": "912345678",
         "title_1": "Mr", "first_name_1": "John", "last_name_1": last_name, "dob_1": "1990-05-01",
-        "gender_1": "MALE", "nationality_1": "South Sudan",
+        "gender_1": "MALE", "nationality_1": "South Sudan", "payment_method": pay,
     })
     assert held.status_code == 302
     return held.headers["Location"].rsplit("/", 1)[1]
@@ -210,7 +210,7 @@ def test_full_booking_flow():
     form_page = client.get(book_link)
     assert form_page.status_code == 200
     page = form_page.get_data(as_text=True)
-    assert "Hold my seat" in page
+    assert "Book now" in page
     token = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
 
     details = {
@@ -224,6 +224,7 @@ def test_full_booking_flow():
         "dob_1": "1990-05-01",
         "gender_1": "MALE",
         "nationality_1": "South Sudan",
+        "payment_method": "cash",
     }
 
     missing_name = client.post(book_link, data=dict(details, first_name_1=""))
@@ -264,7 +265,7 @@ def test_other_browsers_cannot_open_a_booking_link():
     held = owner.post(book_link, data={
         "csrf": token, "email": "a@example.com", "country_code": "211", "phone": "912345678",
         "title_1": "Ms", "first_name_1": "Mary", "last_name_1": "Akol", "dob_1": "1995-02-03",
-        "gender_1": "FEMALE", "nationality_1": "South Sudan",
+        "gender_1": "FEMALE", "nationality_1": "South Sudan", "payment_method": "cash",
     })
     stranger = app.test_client()
     assert stranger.get(held.headers["Location"]).status_code == 302
@@ -302,7 +303,7 @@ def test_service_and_blog_pages():
 def test_home_page_sections():
     client = app.test_client()
     text = client.get("/").get_data(as_text=True)
-    for words in ["Top destinations from Juba", "Offers", "Tourism and hotels", "Juba to Nairobi from", "Hold your seat in minutes"]:
+    for words in ["Top destinations from Juba", "Offers", "Tourism and hotels", "Juba to Nairobi from", "Book your seat in minutes"]:
         assert words in text, words
     # A destination card fills in the search form.
     filled = client.get("/", query_string={"to": "Nairobi (NBO)"}).get_data(as_text=True)
@@ -359,9 +360,9 @@ def test_staff_pays_and_tickets_a_booking():
     staff.post("/staff/booking/" + reference + "/ticketed", data={"csrf": token, "tickets": "7061234567890"})
     assert find_booking(reference).status == "held"
 
-    staff.post("/staff/booking/" + reference + "/paid", data={"csrf": token, "amount": "", "receipt": "R1"})
+    staff.post("/staff/booking/" + reference + "/paid", data={"csrf": token, "paid_how": "office", "amount": "", "receipt": "R1"})
     assert find_booking(reference).status == "held"
-    staff.post("/staff/booking/" + reference + "/paid", data={"csrf": token, "amount": "500", "receipt": "R-1001"})
+    staff.post("/staff/booking/" + reference + "/paid", data={"csrf": token, "paid_how": "collected", "amount": "500", "receipt": "R-1001"})
     paid = find_booking(reference)
     assert paid.status == "paid"
     assert paid.receipt_number == "R-1001"
@@ -438,7 +439,7 @@ def test_old_personal_data_is_removed():
 
 def test_legal_pages_and_security_headers():
     client = app.test_client()
-    for path, words in [("/terms", "Holding a seat"), ("/privacy-policy", "How long we keep it")]:
+    for path, words in [("/terms", "Booking and paying"), ("/privacy-policy", "How long we keep it")]:
         page = client.get(path)
         assert page.status_code == 200
         assert words in page.get_data(as_text=True)
@@ -457,3 +458,100 @@ def test_rate_limit_on_staff_sign_in():
         assert 429 in codes
     finally:
         limiter.enabled = False
+
+
+# ---------- Cash or bank transfer ----------
+
+def open_booking_form(client, days_away):
+    depart = (date.today() + timedelta(days=days_away)).isoformat()
+    results = client.get("/flights", query_string={"trip": "one_way", "from": "Juba (JUB)", "to": "Nairobi (NBO)", "depart": depart})
+    book_link = re.search(r'href="(/book/[^"]+)"', results.get_data(as_text=True)).group(1)
+    return book_link, client.get(book_link).get_data(as_text=True)
+
+
+def test_bank_transfer_only_for_trips_a_week_away():
+    client = app.test_client()
+    book_link, soon = open_booking_form(client, 3)
+    assert 'value="bank"' in soon and "disabled" in soon
+    assert "at least 7 days away" in soon
+
+    # Sending "bank" anyway for a trip in 3 days is refused.
+    refused = client.post(book_link, data={
+        "csrf": csrf_from(client.get(book_link)), "email": "a@example.com", "country_code": "211", "phone": "912345678",
+        "title_1": "Mr", "first_name_1": "John", "last_name_1": "Soon", "dob_1": "1990-05-01",
+        "gender_1": "MALE", "nationality_1": "South Sudan", "payment_method": "bank",
+    })
+    assert refused.status_code == 400
+    assert "Please choose cash" in refused.get_data(as_text=True)
+
+    book_link, later = open_booking_form(client, 20)
+    assert "at least 7 days away" not in later
+
+
+def test_payment_method_is_required():
+    client = app.test_client()
+    book_link, page = open_booking_form(client, 20)
+    missing = client.post(book_link, data={
+        "csrf": csrf_from(client.get(book_link)), "email": "a@example.com", "country_code": "211", "phone": "912345678",
+        "title_1": "Mr", "first_name_1": "John", "last_name_1": "Nopay", "dob_1": "1990-05-01",
+        "gender_1": "MALE", "nationality_1": "South Sudan",
+    })
+    assert missing.status_code == 400
+    assert "Choose how you will pay" in missing.get_data(as_text=True)
+
+
+def test_bank_transfer_booking_shows_bank_details():
+    client = app.test_client()
+    reference = hold_booking(client, last_name="Transfer", email="bank@example.com", pay="bank")
+    saved = find_booking(reference)
+    assert saved.payment_method == "bank"
+
+    page = client.get("/booking/" + reference).get_data(as_text=True)
+    assert "How to pay: Bank transfer" in page
+    assert "Routing number" in page
+    assert "Transfer fees are paid by the sender" in page
+    assert "never change its bank details" in page
+
+    email = emails_to("bank@example.com")[0]
+    assert "BANK TRANSFER" in email and reference in email
+
+    # Staff confirm the transfer, then ticket it.
+    staff = app.test_client()
+    token = staff_login(staff)
+    detail = staff.get("/staff/booking/" + reference).get_data(as_text=True)
+    assert "Send payment details on WhatsApp" in detail
+    assert "payment+reference" in detail or "payment%20reference" in detail
+    staff.post("/staff/booking/" + reference + "/paid", data={"csrf": token, "paid_how": "bank", "amount": "400", "receipt": "FT12345"})
+    paid = find_booking(reference)
+    assert paid.status == "paid" and paid.paid_by == "Bank transfer" and paid.receipt_number == "FT12345"
+
+
+def test_cash_booking_explains_office_or_collection():
+    client = app.test_client()
+    reference = hold_booking(client, last_name="Cash", email="cash@example.com", pay="cash")
+    page = client.get("/booking/" + reference).get_data(as_text=True)
+    assert "How to pay: Cash" in page
+    assert "collect the cash" in page
+    assert "Routing number" not in page
+    staff = app.test_client()
+    token = staff_login(staff)
+    staff.post("/staff/booking/" + reference + "/paid", data={"csrf": token, "paid_how": "collected", "amount": "400", "receipt": "R-77"})
+    assert find_booking(reference).paid_by == "Cash collected by Akol Staff"
+
+
+def test_old_databases_get_the_new_columns():
+    import sqlalchemy
+    from models import add_missing_columns
+    path = os.path.join(TEST_FOLDER, "old.db")
+    engine = sqlalchemy.create_engine("sqlite:///" + path)
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text("CREATE TABLE booking (id INTEGER PRIMARY KEY, reference VARCHAR(8))"))
+    with app.app_context():
+        old_engine = db.engines[None]
+        db.engines[None] = engine
+        try:
+            add_missing_columns()
+        finally:
+            db.engines[None] = old_engine
+    columns = [column["name"] for column in sqlalchemy.inspect(engine).get_columns("booking")]
+    assert "payment_method" in columns and "paid_by" in columns

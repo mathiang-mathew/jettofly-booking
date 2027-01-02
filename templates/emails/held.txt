@@ -1,6 +1,6 @@
 {% from "emails/_trip.txt" import trip %}Hello {{ booking.travellers[0].first_name }},
 
-Your seat is held. Here is your booking.
+Thank you for booking with Jettofly. We are holding your seat with the airline until your payment deadline.
 
 Booking reference: {{ booking.reference }}
 {% if booking.airline_reference %}Airline reference: {{ booking.airline_reference }}
@@ -10,9 +10,7 @@ Booking reference: {{ booking.reference }}
 PAY BEFORE {{ booking.deadline_text }}
 If we do not receive payment by then, the airline releases the seat and the fare may change.
 
-How to pay
-Come to our office with your booking reference and the passport of each traveller. Our team confirms the fare, takes your payment and issues your ticket.
-
+{% include "emails/_payment.txt" %}
 See this booking at any time: {{ site_url }}/manage
 
 Thank you for booking with Jettofly.

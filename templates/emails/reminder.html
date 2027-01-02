@@ -3,7 +3,8 @@
 {% block content %}
 <p>Hello {{ booking.travellers[0].first_name }},</p>
 <p>This is a reminder that your seat on booking <strong>{{ booking.reference }}</strong> is held until <strong>{{ booking.deadline_text }}</strong>.</p>
-<p>Please pay at our office before then, or the airline releases the seat.</p>
+<p>If we do not receive payment by then, the airline releases the seat.{% if booking.payment_method == "bank" %} If you have already sent the transfer, please send us the receipt on WhatsApp to {{ whatsapp_display }}.{% endif %}</p>
+{% include "emails/_payment.html" %}
 {{ trip(booking) }}
 <p>If you no longer need this booking, you do not need to do anything. It is cancelled automatically after the deadline.</p>
 {% endblock %}

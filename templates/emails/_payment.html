@@ -1,0 +1,16 @@
+{% if booking.payment_method == "bank" %}
+<p><strong>How to pay: bank transfer (USD)</strong><br>
+Send <strong>{{ booking.price_text }}</strong> to our account below. Use <strong>{{ booking.reference }}</strong> as the payment reference. Transfer fees are paid by the sender, so please make sure we receive the full amount.</p>
+<table role="presentation" style="width:100%;border-collapse:collapse;background:#F7F8FA;border-radius:10px;font-size:14px;margin:0 0 14px;">
+  {% for label, value in bank_details() %}
+  <tr><td style="padding:8px 14px;color:#5B7088;width:42%;">{{ label }}</td><td style="padding:8px 14px;font-weight:bold;color:#091D44;">{{ value }}</td></tr>
+  {% endfor %}
+  <tr><td style="padding:8px 14px;color:#5B7088;">Payment reference</td><td style="padding:8px 14px;font-weight:bold;color:#091D44;">{{ booking.reference }}</td></tr>
+</table>
+<p>When you have paid, send your transfer receipt on WhatsApp to <a href="https://wa.me/{{ whatsapp_number }}" style="color:#8A6A10;">{{ whatsapp_display }}</a> or reply to this email. We issue your ticket once the money reaches our account.</p>
+<p style="background:#FDF3F2;border:1px solid #F2C9C4;border-radius:10px;padding:10px 14px;color:#8A1C12;font-size:13px;">Jettofly will never change its bank details by message or email. If you receive different details, call us on +211 922 199 004 before you pay.</p>
+{% else %}
+<p><strong>How to pay: cash</strong><br>
+Our team will contact you on WhatsApp or by phone to agree whether you pay at our office or we collect the cash. Pay <strong>{{ booking.price_text }}</strong> before the deadline and keep your receipt. We issue your ticket once payment is received.</p>
+<p style="color:#5B7088;font-size:13px;">Jettofly office: D&amp;L Building, UNMISS Road next to Aviation Plaza, Juba International Airport</p>
+{% endif %}

@@ -40,7 +40,7 @@ POSTS = [
             {"p": "Put your passport, e-ticket, visa, hotel booking and any invitation letter in one folder, and keep copies on your phone. If something is lost, a copy makes it much easier to replace."},
             {"h2": "6. Get to the airport early", "id": "tip-6"},
             {"p": "Check-in and security can take time. For international flights, plan to arrive about three hours before departure, and check when check-in closes for your airline."},
-            {"callout": "Booked with Jettofly?", "text": "If you held your seat online, pay at our office before the deadline on your booking page. Our team issues your e-ticket once you have paid."},
+            {"callout": "Booked with Jettofly?", "text": "If you booked online, pay in cash or by bank transfer before the deadline on your booking page. Our team issues your e-ticket once payment is received."},
             {"h2": "7. Carry a little cash for arrival", "id": "tip-7"},
             {"p": "Have some money in a currency you can use when you land, for transport or a SIM card, until you reach a cash machine or an exchange office."},
             {"h2": "8. Save our WhatsApp number", "id": "tip-8"},

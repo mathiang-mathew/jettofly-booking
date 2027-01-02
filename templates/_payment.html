@@ -1,0 +1,33 @@
+{# How to pay a booking. Used on the confirmation and Manage booking pages. #}
+<section class="pay-steps">
+  <h2>How to pay: {{ booking.payment_name }}</h2>
+  {% if booking.payment_method == "bank" %}
+    <ol class="steps-list">
+      <li><span class="step-number">1</span><strong>Send {{ booking.price_text }} to our USD account</strong><p>Use your booking reference <strong>{{ booking.reference }}</strong> as the payment reference. Transfer fees are paid by the sender, so make sure we receive the full amount.</p></li>
+      <li><span class="step-number">2</span><strong>Send us your transfer receipt</strong><p>Share it on WhatsApp at <a href="https://wa.me/{{ whatsapp_number }}">{{ whatsapp_display }}</a> or reply to your booking email. It helps us find your payment faster.</p></li>
+      <li><span class="step-number">3</span><strong>Get your e-ticket</strong><p>We issue your ticket once the money reaches our account, and email it to {{ booking.contact_email }}.</p></li>
+    </ol>
+    {% set bank = bank_details() %}
+    {% if bank %}
+      <div class="notice">
+        <p class="price-label">JETTOFLY BANK ACCOUNT (USD)</p>
+        <table class="bank-table">
+          {% for label, value in bank %}<tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
+          <tr><th scope="row">Payment reference</th><td>{{ booking.reference }}</td></tr>
+        </table>
+      </div>
+    {% endif %}
+    <p class="warning-note">Jettofly will never change its bank details by message or email. If you receive different details, call us on <a href="tel:+211922199004">+211 922 199 004</a> before you pay.</p>
+  {% else %}
+    <ol class="steps-list">
+      <li><span class="step-number">1</span><strong>We contact you on WhatsApp</strong><p>Our team calls or messages you on {{ booking.contact_phone }} to agree whether you pay at our office or we collect the cash.</p></li>
+      <li><span class="step-number">2</span><strong>Pay {{ booking.price_text }} in cash</strong><p>Pay before the deadline and keep your receipt. At our office, bring your booking reference {{ booking.reference }}.</p></li>
+      <li><span class="step-number">3</span><strong>Get your e-ticket</strong><p>We issue your ticket once payment is received, and email it to {{ booking.contact_email }}.</p></li>
+    </ol>
+    <div class="notice office">
+      <p><strong>Jettofly office</strong></p>
+      <p>D&amp;L Building, UNMISS Road next to Aviation Plaza, Juba International Airport</p>
+      <p><a href="tel:+211922199004">+211 922 199 004</a> · <a href="tel:+211922229387">+211 922 229 387</a> · <a href="{{ url_for('page', slug='contact') }}">Office hours</a></p>
+    </div>
+  {% endif %}
+</section>

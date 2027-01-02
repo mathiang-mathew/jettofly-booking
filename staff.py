@@ -6,7 +6,7 @@ authenticator app (Google Authenticator or Microsoft Authenticator).
 Accounts are made in Terminal with:  flask --app app create-staff
 
 What staff can do with a booking:
-    held      -> mark as paid, or cancel
+    held      -> message the customer, mark as paid, or cancel
     paid      -> add ticket numbers (the booking becomes "ticketed"), or cancel
 Every action is written to the log with the staff member's name.
 """
@@ -14,6 +14,7 @@ import re
 import time
 from datetime import timedelta
 from functools import wraps
+from urllib.parse import quote
 
 import pyotp
 from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
@@ -21,6 +22,7 @@ from werkzeug.security import check_password_hash
 
 import amadeus
 from mailer import send_email
+from payments import PAID_OPTIONS
 from models import AuditEntry, Booking, StaffUser, db, expire_overdue, juba_now, log
 from security import STAFF_LOGIN_LIMIT, check_csrf, limiter
 
@@ -132,13 +134,33 @@ def find_or_404(reference):
     return Booking.query.filter_by(reference=reference.upper()).first_or_404()
 
 
+def whatsapp_link(found):
+    """A WhatsApp link that opens a chat with the customer, with the message typed."""
+    number = re.sub(r"\D", "", found.contact_phone or "")
+    if not found.travellers:
+        return "https://wa.me/" + number
+    text = "Hello " + found.travellers[0]["first_name"] + ", this is Jettofly Travelling Agency about your booking " + found.reference + " (" + found.route + "). "
+    text += "The total is " + found.price_text + ", to be paid before " + found.deadline_text + ". "
+    if found.payment_method == "bank":
+        text += "Our bank details are in your booking email. Please use " + found.reference + " as the payment reference, and send us your transfer receipt here once you have paid."
+    else:
+        text += "You can pay in cash at our office at D&L Building, UNMISS Road, or we can arrange to collect it. Which do you prefer?"
+    return "https://wa.me/" + number + "?text=" + quote(text)
+
+
 @staff.route("/booking/<reference>")
 @login_required
 def booking(reference):
     expire_overdue()
     found = find_or_404(reference)
     history = AuditEntry.query.filter_by(booking_id=found.id).order_by(AuditEntry.at.desc()).all()
-    return render_template("staff/booking.html", booking=found, history=history)
+    return render_template(
+        "staff/booking.html",
+        booking=found,
+        history=history,
+        whatsapp=whatsapp_link(found),
+        paid_options=PAID_OPTIONS,
+    )
 
 
 @staff.route("/booking/<reference>/paid", methods=["POST"])
@@ -151,19 +173,28 @@ def mark_paid(reference):
         return redirect(url_for("staff.booking", reference=found.reference))
 
     receipt = request.form.get("receipt", "").strip()
+    how = request.form.get("paid_how", "")
     try:
         amount = float(request.form.get("amount", ""))
     except ValueError:
         amount = -1
-    if amount <= 0 or not receipt:
-        flash("Enter the amount received and the receipt number.", "error")
+    if amount <= 0 or not receipt or how not in [key for key, label in PAID_OPTIONS]:
+        flash("Choose how it was paid, and enter the amount received and the receipt or transfer reference.", "error")
         return redirect(url_for("staff.booking", reference=found.reference))
+
+    if how == "bank":
+        paid_by = "Bank transfer"
+    elif how == "office":
+        paid_by = "Cash at the office"
+    else:
+        paid_by = "Cash collected by " + g.staff.name
 
     found.status = "paid"
     found.amount_paid = amount
     found.receipt_number = receipt[:60]
+    found.paid_by = paid_by[:120]
     found.paid_at = juba_now()
-    log("Marked as paid", "{:,.2f} {}, receipt {}".format(amount, found.currency, receipt), staff=g.staff, booking=found)
+    log("Marked as paid", "{}, {:,.2f} {}, reference {}".format(paid_by, amount, found.currency, receipt), staff=g.staff, booking=found)
     db.session.commit()
     flash("Payment recorded. Issue the ticket in Amadeus, then add the ticket numbers here.", "ok")
     return redirect(url_for("staff.booking", reference=found.reference))

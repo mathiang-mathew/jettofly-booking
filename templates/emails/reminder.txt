@@ -2,8 +2,9 @@
 
 This is a reminder that your seat on booking {{ booking.reference }} is held until {{ booking.deadline_text }}.
 
-Please pay at our office before then, or the airline releases the seat.
+If we do not receive payment by then, the airline releases the seat.{% if booking.payment_method == "bank" %} If you have already sent the transfer, please send us the receipt on WhatsApp to {{ whatsapp_display }}.{% endif %}
 
+{% include "emails/_payment.txt" %}
 {{ trip(booking) }}
 
 If you no longer need this booking, you do not need to do anything. It is cancelled automatically after the deadline.

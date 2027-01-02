@@ -3,9 +3,10 @@
 The flight booking website for Jettofly Travelling Agency, Juba.
 Built by Junub Webbers Co. Ltd with Flask, Jinja and plain CSS and JavaScript.
 
-Customers search live flights, pick one, enter passenger details and hold
-the seat. They then pay at the Jettofly office in Juba, and staff issue the
-ticket in Amadeus.
+Customers search live flights, pick one, enter passenger details and book.
+Amadeus holds the seat until a payment deadline. The customer pays in cash
+(at the office, or collected by staff) or by bank transfer in USD, and staff
+issue the ticket once the payment is in.
 
 ## How a booking works
 
@@ -18,7 +19,7 @@ table is kept for you until a set time.
 | 1. Search | `/flights` | Flight Offers Search |
 | 2. Check the price | `/book/...` (opening the page) | Flight Offers Price |
 | 3. Hold the seat | `/book/...` (sending the form) | Flight Create Orders, with `DELAY_TO_CANCEL` |
-| 4. Pay and ticket | At the Juba office, then `/staff` | Staff issue the ticket in Amadeus and record it in the dashboard |
+| 4. Pay and ticket | Cash or bank transfer, then `/staff` | Staff confirm the payment, issue the ticket in Amadeus and record it in the dashboard |
 
 `DELAY_TO_CANCEL` tells Amadeus to cancel the booking by itself if no ticket
 is issued in time, so unpaid holds do not lead to airline debit memos.
@@ -35,6 +36,7 @@ last ticketing date.
 | `mailer.py` | Sends booking emails, or saves them in `outbox/` on your Mac |
 | `security.py` | Form tokens, rate limits, the robot check and security headers |
 | `amadeus.py` | Talks to Amadeus: sign-in, search, price, hold |
+| `payments.py` | Cash or bank transfer: when each is offered, and the bank details |
 | `offers.py` | Turns Amadeus replies into simple offers for the pages |
 | `mock_amadeus.py` | Pretend Amadeus replies, for testing without keys |
 | `airports.py` | Airport and airline names |
@@ -108,13 +110,27 @@ To switch to Amadeus when the keys arrive:
    Compare those files with `offers.py`. If Amadeus's format for Jettofly
    differs from the public specs, only `amadeus.py` and `offers.py` change.
 
+## Paying for a booking
+
+There is no card payment yet. At **Book now** the customer chooses:
+
+| Method | When it is offered | What happens |
+| --- | --- | --- |
+| Cash | Always | Staff agree with the customer on WhatsApp whether they pay at the office or staff collect the cash |
+| Bank transfer (USD) | Trips at least 7 days away, when the airline allows at least 2 days before ticketing | The page and email show Jettofly's account details, with the booking reference as the payment reference. The sender pays transfer fees |
+
+Staff issue the ticket only once the payment is in. For a bank transfer,
+that means once the money reaches the account. The rules and the bank
+details are settings in `.env`, so Jettofly can change them without a
+developer. The code for them is in `payments.py`.
+
 ## The staff dashboard
 
 Staff open `/staff` to see bookings and move them along:
 
 | Status | What it means | What staff do next |
 | --- | --- | --- |
-| Held, not paid | The seat is held, waiting for the customer | When the customer pays at the office, enter the amount and receipt number and press **Mark as paid** |
+| Awaiting payment | The seat is held, waiting for the customer | Press **Send payment details on WhatsApp**. When the money is in, choose how it was paid, enter the amount and the receipt or transfer reference, and press **Mark as paid** |
 | Paid, ticket to issue | Paid, ticket not yet issued | Issue the ticket in Amadeus, then type the ticket numbers and press **Save and email the customer** |
 | Ticket issued | Done | Nothing |
 | Cancelled | Cancelled by staff | If the customer had paid, arrange the refund |
@@ -175,13 +191,15 @@ flask --app app send-reminders
 | Setting | Now | Question for Jettofly |
 | --- | --- | --- |
 | `SERVICE_FEE_USD` | 20 | Service fee per traveller? |
-| `HOLD_DAYS` | 1 | How long may an unpaid seat be held? |
+| `HOLD_DAYS` | 1 | How long may an unpaid seat be held for cash? |
+| `BANK_HOLD_DAYS` | 3 | How long for a bank transfer? Testing with Amadeus will show what airlines allow |
+| Bank details (`BANK_*`) | Empty (sample details in test mode) | Jettofly's USD account details |
 | Travel insurance | "Ask us" | Price, if it should show online |
 | Office hours (`pages.py`) | Saturday only | Weekday and Sunday hours |
 | Home page "from" fares (`pages.py`, `HOME`) | Sample fares from the design | Jettofly's real starting fares |
 | Photos | From the approved design | Does Jettofly have the rights to use each photo? |
 | Blog articles (`blog_posts.py`) | 1 full sample, 8 summaries | The team writes the real posts |
-| Terms and Privacy (`templates/terms.html`, `privacy.html`) | Updated for online holds | Jettofly to read and approve before going live |
+| Terms and Privacy (`templates/terms.html`, `privacy.html`) | Updated for online booking, cash and bank transfer | Jettofly to read and approve before going live |
 | `STAFF_ALERT_EMAIL` | Empty | Which inbox should hear about new bookings? |
 | Email account | None yet | An account that can send from bookings@jettoflytravels.com |
 | Staff accounts | None yet | Who needs a dashboard account? |

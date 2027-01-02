@@ -11,11 +11,11 @@
         {% if booking.status == "held" %}
           <h1>Your seat is held</h1>
           {% if just_booked %}
-            <p class="muted">Write down your booking reference or download this page. You need the reference at our office.</p>
+            <p class="muted">Write down your booking reference or download this page. We also sent these details to {{ booking.contact_email }}.</p>
           {% endif %}
         {% elif booking.status == "paid" %}
           <h1>Payment received</h1>
-          <p class="muted">Thank you. Our team is issuing your ticket and will email it to you.</p>
+          <p class="muted">Thank you. We received your payment{% if booking.paid_by %} ({{ booking.paid_by|lower }}){% endif %}. Our team is issuing your ticket and will email it to you.</p>
         {% elif booking.status == "ticketed" %}
           <h1>Your ticket is issued</h1>
           <p class="muted">Your e-ticket has been emailed to you. Have a good trip.</p>
@@ -68,19 +68,7 @@
       </section>
 
       {% if booking.status == "held" %}
-      <section class="pay-steps">
-        <h2>How to pay</h2>
-        <ol class="steps-list">
-          <li><span class="step-number">1</span><strong>Come to our office</strong><p>Bring your booking reference {{ booking.reference }} and the passport of each traveller. Our hours are on the <a href="{{ url_for('page', slug='contact') }}">contact page</a>.</p></li>
-          <li><span class="step-number">2</span><strong>Pay the total of {{ booking.offer.price_text }}</strong><p>Our team confirms the fare with the airline before you pay. We also sent these details to {{ booking.contact_email }}.</p></li>
-          <li><span class="step-number">3</span><strong>Get your e-ticket</strong><p>We issue your ticket and send it to your email{% if "Ticket by WhatsApp" in booking.extras %} and WhatsApp{% endif %}.</p></li>
-        </ol>
-        <div class="notice office">
-          <p><strong>Jettofly office</strong></p>
-          <p>D&amp;L Building, UNMISS Road next to Aviation Plaza, Juba International Airport</p>
-          <p><a href="tel:+211922199004">+211 922 199 004</a> · <a href="tel:+211922229387">+211 922 229 387</a></p>
-        </div>
-      </section>
+      {% include "_payment.html" %}
       {% endif %}
 
       <section>

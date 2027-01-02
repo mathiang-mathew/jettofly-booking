@@ -27,7 +27,7 @@ CONTACT_FIELDS = [
 HOW_IT_WORKS = [
     {"title": "Tell us your plans", "text": "Send the form, message us on WhatsApp or visit the office."},
     {"title": "Get options from our team", "text": "We reply with options and prices for you to choose from."},
-    {"title": "Confirm and pay in Juba", "text": "Pay at our office at Juba International Airport and we send your confirmation."},
+    {"title": "Confirm and pay", "text": "Pay in cash or by bank transfer and we send your confirmation."},
 ]
 
 PAGES = {
@@ -44,7 +44,7 @@ PAGES = {
         "overview_title": "Hotels booked for you",
         "overview": [
             "Tell us where you are going, your dates and your budget. Our team finds hotels that fit and sends you the options with prices.",
-            "Flying with us too? We can book your flight and hotel together, so the dates match and you pay once at our office.",
+            "Flying with us too? We can book your flight and hotel together, so the dates match and you pay once.",
         ],
         "included": [
             "Hotels in Juba for work, family and visitors",
@@ -160,7 +160,7 @@ PAGES = {
         "steps": [
             {"title": "Tell us about your trip", "text": "Your destination, nationality, travel dates and reason for travel."},
             {"title": "Get your checklist", "text": "Our team tells you what to prepare and how the application works."},
-            {"title": "Apply with our help", "text": "We help with the forms and bookings, and you pay any fees at our office."},
+            {"title": "Apply with our help", "text": "We help with the forms and bookings, and you pay any fees through our team."},
         ],
         "form_title": "Start your visa",
         "form_intro": "Tell us about your trip and our team gets back to you.",
@@ -189,26 +189,26 @@ PAGES = {
         "overview_title": "Who we are",
         "overview": [
             "Jettofly Travelling Agency is a travel agency based at Juba International Airport. Our team books flights, hotels, tours and visas, and helps travellers plan every part of the trip.",
-            "You can search flights and hold your seat online, then pay at our office. Or talk to us on WhatsApp and we do the booking with you.",
+            "You can search flights and book online, then pay in cash or by bank transfer. Or talk to us on WhatsApp and we do the booking with you.",
         ],
         "highlights": [
             {"title": "IATA accredited", "text": "An accredited agency, booking with airlines worldwide."},
             {"title": "Leading agency 2026", "text": "Named South Sudan's Leading Travel Agency 2026."},
-            {"title": "Book online, pay in Juba", "text": "Hold your seat online and pay at our office."},
+            {"title": "Book online, pay your way", "text": "Book your seat online, then pay in cash or by bank transfer."},
             {"title": "A team on WhatsApp", "text": "Questions, bookings and e-tickets in one chat."},
         ],
         "cards_title": "What we do",
         "cards_intro": "Everything your trip needs, booked in one place.",
         "cards": [
-            {"photo": "nairobi.jpg", "alt": "Nairobi city skyline", "title": "Flights", "text": "Search, hold your seat online and pay in Juba.", "link_text": "Learn more", "page": "home"},
+            {"photo": "nairobi.jpg", "alt": "Nairobi city skyline", "title": "Flights", "text": "Search, book online and pay in cash or by transfer.", "link_text": "Learn more", "page": "home"},
             {"photo": "dubai-resort.jpg", "alt": "Seafront resort hotel with the Dubai skyline across the water", "position": "center 65%", "title": "Hotels", "text": "Stays in Juba and across Africa and beyond.", "link_text": "Learn more", "page": "hotels"},
             {"photo": "cheetah.jpg", "alt": "Cheetah resting on a mound in the savannah", "position": "center 45%", "title": "Tours", "text": "Holiday packages and group tours.", "link_text": "Learn more", "page": "tours"},
             {"photo": "passport.jpg", "alt": "Smiling traveller in a Jettofly shirt holding up her passport", "position": "right center", "title": "Visa support", "text": "Help with documents, forms and bookings.", "link_text": "Learn more", "page": "visa"},
         ],
         "steps_title": "How booking a flight works",
         "steps": [
-            {"title": "Search and hold your seat", "text": "Pick your flight online and we hold it with the airline."},
-            {"title": "Pay at our office", "text": "Come to our office in Juba before the payment deadline."},
+            {"title": "Search and book", "text": "Pick your flight online and we hold it with the airline."},
+            {"title": "Pay in cash or by transfer", "text": "Pay at our office, have us collect the cash, or send a bank transfer before the deadline."},
             {"title": "Get your e-ticket", "text": "Our team issues your ticket and sends it to you."},
         ],
         "form_title": "Send us a message",
@@ -262,12 +262,12 @@ HOME = {
         {"photo": "dubai-burj.jpg", "alt": "Dubai skyline at night with the Burj Khalifa", "position": "center 70%",
          "eyebrow": "WHERE TO NEXT?", "title": "Juba to the world", "text": "Nairobi, Entebbe, Addis Ababa, Dubai and beyond."},
         {"photo": "office.jpg", "alt": "The Jettofly office, with a lit world map and the Jettofly sign on the wall", "position": "right center",
-         "eyebrow": "BOOK ONLINE, PAY IN JUBA", "title": "Hold your seat in minutes", "text": "Reserve online, then pay at our office at Juba International Airport."},
+         "eyebrow": "BOOK ONLINE, NO CARD NEEDED", "title": "Book your seat in minutes", "text": "Book online, then pay in cash or by bank transfer before your payment deadline."},
     ],
     "badges": [
         ("verified_user", "IATA accredited"),
         ("workspace_premium", "South Sudan's Leading Travel Agency 2026"),
-        ("payments", "Book online, pay at our Juba office"),
+        ("payments", "Pay in cash or by bank transfer"),
     ],
     "destinations": [
         {"city": "Nairobi", "country": "Kenya", "airport": "Nairobi (NBO)", "from": "$250+", "photo": "nairobi.jpg", "alt": "Nairobi city skyline"},
@@ -294,7 +294,7 @@ HOME = {
          "button": "Plan a holiday", "page": "tours", "photo": "beach.jpg", "alt": "White sand beach with palm trees and a turquoise sea"},
     ],
     "promos": [
-        {"layout": "centre", "eyebrow": "FLIGHT DEAL", "title": "Juba to Nairobi from $250+", "text": "Premier Airlines. Hold your seat online and pay at our Juba office.",
+        {"layout": "centre", "eyebrow": "FLIGHT DEAL", "title": "Juba to Nairobi from $250+", "text": "Premier Airlines. Book online and pay in cash or by bank transfer.",
          "button": "Book now", "airport": "Nairobi (NBO)", "small_print": "T&C apply", "photo": "nairobi-wide.jpg", "alt": "Nairobi city skyline with the KICC tower", "position": "center 0%"},
         {"layout": "left", "eyebrow": "VISA PROCESSING", "title": "Visas made simple", "text": "Tell us where you are going and our team will guide your application.",
          "button": "Start your visa", "page": "visa", "photo": "passport.jpg", "alt": "Smiling traveller in a Jettofly shirt holding up her passport", "position": "right center"},

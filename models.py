@@ -10,13 +10,14 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import inspect, text
 
 db = SQLAlchemy()
 
 JUBA = ZoneInfo("Africa/Juba")
 
 STATUS_NAMES = {
-    "held": "Held, not paid",
+    "held": "Awaiting payment",
     "paid": "Paid, ticket to issue",
     "ticketed": "Ticket issued",
     "cancelled": "Cancelled",
@@ -60,6 +61,10 @@ class Booking(db.Model):
     contact_email = db.Column(db.String(200))
     contact_phone = db.Column(db.String(30))
 
+    # "cash" or "bank": what the customer chose when booking.
+    payment_method = db.Column(db.String(10), default="cash")
+    # How staff say it was paid, such as "Cash collected by Kur Marial".
+    paid_by = db.Column(db.String(120))
     amount_paid = db.Column(db.Float)
     receipt_number = db.Column(db.String(60))
     paid_at = db.Column(db.DateTime)
@@ -120,6 +125,10 @@ class Booking(db.Model):
         return STATUS_NAMES.get(self.status, self.status)
 
     @property
+    def payment_name(self):
+        return "Bank transfer" if self.payment_method == "bank" else "Cash"
+
+    @property
     def price_text(self):
         return self.offer["price_text"]
 
@@ -150,6 +159,23 @@ class AuditEntry(db.Model):
 
     staff = db.relationship("StaffUser")
     booking = db.relationship("Booking")
+
+
+# Columns added after the first version. create_all() makes new tables but
+# does not change tables that already exist, so these are added by hand.
+NEW_COLUMNS = {
+    "payment_method": "VARCHAR(10) DEFAULT 'cash'",
+    "paid_by": "VARCHAR(120)",
+}
+
+
+def add_missing_columns():
+    table = Booking.__table__.name
+    existing = [column["name"] for column in inspect(db.engine).get_columns(table)]
+    with db.engine.begin() as connection:
+        for name, kind in NEW_COLUMNS.items():
+            if name not in existing:
+                connection.execute(text("ALTER TABLE " + table + " ADD COLUMN " + name + " " + kind))
 
 
 def log(action, detail="", staff=None, booking=None):

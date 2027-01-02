@@ -1,7 +1,7 @@
-{% from "emails/_trip.txt" import trip %}New booking held: {{ booking.reference }}
+{% from "emails/_trip.txt" import trip %}New booking: {{ booking.reference }}
 
 {{ booking.lead_name }} / {{ booking.contact_phone }} / {{ booking.contact_email }}
-Pay before {{ booking.deadline_text }}{% if booking.extras %}
+Pays by {{ booking.payment_name|lower }}, before {{ booking.deadline_text }}{% if booking.extras %}
 Extras: {{ booking.extras|join(", ") }}{% endif %}
 
 {{ trip(booking) }}

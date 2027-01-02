@@ -14,7 +14,8 @@
 <div class="checkout">
   <div class="checkout-main">
     {% if booking.status == 'held' %}
-      <div class="notice pay-notice">{{ icon('payments') }}<p><strong>Waiting for payment of {{ booking.price_text }}.</strong> Pay by {{ booking.deadline_text }}. After that Amadeus cancels the booking by itself.</p></div>
+      <div class="notice pay-notice">{{ icon('payments') }}<p><strong>Waiting for payment of {{ booking.price_text }} by {{ booking.payment_name|lower }}.</strong> Pay by {{ booking.deadline_text }}. After that Amadeus cancels the booking by itself.{% if booking.payment_method == 'bank' %} Issue the ticket only once the money is in the account.{% else %} Agree with the customer whether they pay at the office or you collect the cash.{% endif %}</p></div>
+      <p><a class="button whatsapp-button" href="{{ whatsapp }}" target="_blank" rel="noopener">{{ icon('whatsapp') }}Send payment details on WhatsApp</a></p>
     {% elif booking.status == 'paid' %}
       <div class="notice pay-notice">{{ icon('payments') }}<p><strong>Paid. Issue the ticket in Amadeus</strong> (airline reference {{ booking.airline_reference or 'not given' }}), then add the ticket numbers below.</p></div>
     {% endif %}
@@ -44,7 +45,7 @@
         <p class="contact-line">
           <a href="mailto:{{ booking.contact_email }}">{{ booking.contact_email }}</a>
           · <a href="tel:{{ booking.contact_phone|replace(' ', '') }}">{{ booking.contact_phone }}</a>
-          · <a href="https://wa.me/{{ booking.contact_phone|replace(' ', '')|replace('+', '') }}">WhatsApp</a>
+          · <a href="{{ whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>
         </p>
         {% if booking.extras %}<p><strong>Extras asked for:</strong> {{ booking.extras|join(", ") }}</p>{% endif %}
       {% endif %}
@@ -79,7 +80,8 @@
       <div><dt>Taxes and fees</dt><dd>{{ "${:,.2f}".format(booking.offer.taxes) }}</dd></div>
       <div><dt>Service fee</dt><dd>{{ "${:,.2f}".format(booking.offer.fee) }}</dd></div>
       <div class="summary-total"><dt>Total</dt><dd>{{ booking.price_text }}</dd></div>
-      {% if booking.amount_paid %}<div><dt>Paid</dt><dd>{{ "${:,.2f}".format(booking.amount_paid) }}, receipt {{ booking.receipt_number }}</dd></div>{% endif %}
+      <div><dt>Customer chose</dt><dd>{{ booking.payment_name }}</dd></div>
+      {% if booking.amount_paid %}<div><dt>Paid</dt><dd>{{ "${:,.2f}".format(booking.amount_paid) }}, {{ booking.paid_by or 'paid' }}, ref {{ booking.receipt_number }}</dd></div>{% endif %}
     </dl>
     <p class="muted">Airline reference: <strong>{{ booking.airline_reference or '-' }}</strong><br>Amadeus order: {{ booking.order_id or '-' }}</p>
 
@@ -87,10 +89,17 @@
       <form method="post" action="{{ url_for('staff.mark_paid', reference=booking.reference) }}" class="action-form">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <p class="price-label">MARK AS PAID</p>
+        <label class="form-field">How it was paid
+          <select name="paid_how" required>
+            {% for key, label in paid_options %}
+              <option value="{{ key }}" {% if (booking.payment_method == 'bank' and key == 'bank') or (booking.payment_method != 'bank' and key == 'office') %}selected{% endif %}>{{ label }}{% if key == 'collected' %} ({{ g.staff.name }}){% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
         <label class="form-field">Amount received (USD)
           <input name="amount" inputmode="decimal" value="{{ '%.2f'|format(booking.total) }}" required>
         </label>
-        <label class="form-field">Receipt number
+        <label class="form-field">Receipt number or bank transfer reference
           <input name="receipt" maxlength="60" required>
         </label>
         <button type="submit" class="button full-width">Mark as paid</button>
